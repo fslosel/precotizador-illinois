@@ -3,13 +3,14 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import Cotizador from './Cotizador'
 import Guardadas from './Guardadas'
+import Admin from './Admin'
 
 const LOGO = import.meta.env.BASE_URL + 'illinois-logo.png'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [cargando, setCargando] = useState(true)
-  const [vista, setVista] = useState<'cotizar' | 'guardadas'>('cotizar')
+  const [vista, setVista] = useState<'cotizar' | 'guardadas' | 'admin'>('cotizar')
   const [abrirId, setAbrirId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -28,6 +29,7 @@ export default function App() {
         <nav className="tabs">
           <button className={vista === 'cotizar' ? 'activo' : ''} onClick={() => setVista('cotizar')}>Cotizar</button>
           <button className={vista === 'guardadas' ? 'activo' : ''} onClick={() => setVista('guardadas')}>Cotizaciones guardadas</button>
+          <button className={vista === 'admin' ? 'activo' : ''} onClick={() => setVista('admin')}>Administración</button>
         </nav>
         <div className="usuario">
           <span>{session.user.email}</span>
@@ -37,6 +39,7 @@ export default function App() {
       <div style={{ display: vista === 'cotizar' ? 'block' : 'none' }}>
         <Cotizador abrirId={abrirId} onAbierta={() => setAbrirId(null)} email={session.user.email ?? ''} />
       </div>
+      {vista === 'admin' && <Admin />}
       {vista === 'guardadas' && <Guardadas onAbrir={(id) => { setAbrirId(id); setVista('cotizar') }} />}
     </div>
   )
