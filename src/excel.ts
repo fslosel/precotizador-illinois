@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs'
-import type { Linea } from './supabase'
+import { PAISES_COMP, type Linea, type PaisComp } from './supabase'
 import { normalizarCodigo, recalcular } from './calc'
 
 /** Lee un .xlsx: busca una columna cuyo encabezado contenga "cod" (si no, usa la A) y opcionalmente "cant". */
@@ -39,19 +39,26 @@ export async function leerExcelCodigos(file: File): Promise<{ codigo: string; ca
 }
 
 const RED = 'FFC0272D', BLACK = 'FF000000', WHITE = 'FFFFFFFF', GRAY = 'FFD9D9D9'
-const AMARILLO = 'FFFFF2CC', ROSA = 'FFFCE4E4'
+const AMARILLO = 'FFFFF2CC', ROSA = 'FFFCE4E4', VERDE = 'FFE2F0D9'
 
-export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string, nombre: string, pais: string) {
+export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string, nombre: string, pais: string, colCliente?: PaisComp) {
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('Pre cotización', { views: [{ state: 'frozen', ySplit: 7 }] })
-  const cols = [
+  // [título, ancho, formato]
+  type Col = [string, number, string?]
+  const cols: Col[] = [
     ['#', 5], ['Cant.', 8], ['Código interno', 13], ['Código público', 16], ['Marca', 14], ['Descripción', 38],
-    ['C. Primo', 10], ['C. Ind.', 10], ['C. Var.', 10], ['Costo total', 11],
-    ['FOB histórico', 12], ['FOB revisado', 12], ['FOB final', 11], ['% Margen', 10], ['Markup', 10], ['Total FOB', 12],
-    ['Nivel precio', 12], ['Fecha', 11], ['Cliente (último precio)', 30], ['País', 12],
-    ['Cód. Taranto', 13], ['Costo Taranto', 12], ['FOB Taranto', 12], ['Markup Taranto', 12], ['Variación vs Taranto', 13],
+    ['C. Primo', 10, '#,##0.0000'], ['C. Ind.', 10, '#,##0.0000'], ['C. Var.', 10, '#,##0.0000'], ['Costo total', 11, '#,##0.0000'],
+    ['FOB histórico', 12, '#,##0.00'], ['FOB revisado', 12, '#,##0.00'], ['FOB final', 11, '#,##0.00'],
+    ['% Margen', 10, '0.0%'], ['Markup', 10, '0.0%'], ['Total FOB', 12, '#,##0.00'],
+    ['Nivel precio', 12], ['Fecha', 11, 'dd/mm/yyyy'], ['Cliente (último precio)', 30], ['País', 12],
+    ['Cód. Taranto', 13], ['Costo Taranto', 12, '#,##0.0000'], ['Taranto General', 11, '#,##0.00'],
+    ...PAISES_COMP.map(([, t]) => [`Taranto ${t}`, 11, '#,##0.00'] as Col),
+    ['FOB ref. Taranto', 12, '#,##0.00'], ['Markup Taranto', 12, '0.00'], ['Variación vs Taranto', 13, '0.0%'],
     ['Observaciones', 28],
-  ] as const
+  ]
+  const colPaisCliente = colCliente ? 24 + PAISES_COMP.findIndex(([k]) => k === colCliente) : -1
+  const colsPais = new Set(PAISES_COMP.map((_, i) => 24 + i).concat([23]))
   ws.columns = cols.map(([, w]) => ({ width: w }))
   const nc = cols.length
 
@@ -103,19 +110,24 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
       l.c_primo, l.c_ind, l.c_var, c.costoTotal,
       l.fob || null, l.fob_rev ?? null, c.fob || null, c.margen, c.markup, c.total,
       l.nivel, l.fecha ? new Date(Date.UTC(+l.fecha.slice(0, 4), +l.fecha.slice(5, 7) - 1, +l.fecha.slice(8, 10))) : null, l.cliente_hist, l.pais_hist,
-      l.cod_taranto, l.comp_costo || null, l.comp_fob || null, l.comp_markup || null, c.variacion || null,
+      l.cod_taranto, l.comp_costo || null, l.comp_general || '-',
+      ...PAISES_COMP.map(([k]) => (l[`comp_${k}` as keyof Linea] as number) || '-'),
+      l.comp_fob || null, l.comp_markup || null, c.variacion || null,
       obs || null,
     ]
     if (c.total) totalFob += c.total
     fila.eachCell({ includeEmpty: true }, (cell, col) => {
       cell.font = { name: 'Arial', size: 9, color: { argb: !l.existe ? 'FFC0272D' : 'FF000000' } }
       cell.border = { top: border, left: border, bottom: border, right: border }
-      if ([7, 8, 9, 10, 11, 12, 13, 16, 22, 23].includes(col)) cell.numFmt = '#,##0.00'
-      if ([14, 15, 25].includes(col)) cell.numFmt = '0.0%'
-      if (col === 24) cell.numFmt = '0.00'
-      if (col === 18) cell.numFmt = 'dd/mm/yyyy'
+      const fmt = cols[col - 1]?.[2]
+      if (fmt) cell.numFmt = fmt
+      if (colsPais.has(col)) cell.alignment = { horizontal: 'right' }
       if (l.repetido) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AMARILLO } }
       else if (!l.existe) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ROSA } }
+      if (col === colPaisCliente && cell.value !== '-' && cell.value != null) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: VERDE } }
+        cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF1A5E20' } }
+      }
     })
     r++
   }
@@ -132,7 +144,7 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
   ws.mergeCells(r + 2, 1, r + 2, nc)
   const nota = ws.getCell(r + 2, 1)
   nota.value = `Costo total = Costo primo + Indirectos + ${(pct * 100).toFixed(1)}% del FOB. ` +
-    'FOB histórico: último precio facturado (cliente → país → general). Amarillo: código repetido. Rosa: código inexistente.'
+    'FOB histórico: último precio facturado (cliente → país → general). Verde: precio Taranto del país del cliente. Amarillo: código repetido. Rosa: código inexistente.'
   nota.font = { name: 'Arial', size: 9, color: { argb: 'FF666666' } }
 
   const buf = await wb.xlsx.writeBuffer()

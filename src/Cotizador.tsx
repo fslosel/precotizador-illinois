@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { supabase, type Cliente, type Linea } from './supabase'
+import { supabase, PAISES_COMP, type Cliente, type Linea, type PaisComp } from './supabase'
 import { fmtFecha, fmtPct, fmtUSD, parsearPegado, recalcular } from './calc'
 
 const LOTE = 400 // códigos por consulta
@@ -18,10 +18,16 @@ export default function Cotizador() {
   const [errorCarga, setErrorCarga] = useState('')
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const fileRef = useRef<HTMLInputElement>(null)
+  const [mapaPaises, setMapaPaises] = useState<Record<string, PaisComp>>({})
 
   useEffect(() => {
     supabase.from('clientes').select('cod_cliente,nombre,pais').neq('cod_cliente', '0').order('nombre')
       .then(({ data, error }) => { if (error) setErrorCarga('No se pudo cargar la lista de clientes: ' + error.message); else setClientes(data ?? []) })
+    supabase.from('paises_competencia').select('pais_cliente,columna').then(({ data }) => {
+      const m: Record<string, PaisComp> = {}
+      for (const r of data ?? []) m[String(r.pais_cliente).toLowerCase()] = r.columna as PaisComp
+      setMapaPaises(m)
+    })
     supabase.from('parametros').select('valor').eq('clave', 'pct_gasto_variable').single()
       .then(({ data }) => { if (data) setPct(Number(data.valor)) })
   }, [])
@@ -89,6 +95,7 @@ export default function Cotizador() {
     filtro === 'inexistentes' ? !l.existe :
     filtro === 'sincosto' ? l.existe && l.costo_total == null :
     filtro === 'sinventas' ? l.existe && l.nivel === 'sin ventas' : l.repetido)
+  const colCliente = cuentaCotizada ? mapaPaises[(cuentaCotizada.pais ?? '').toLowerCase()] : undefined
   const totalFob = lineas.reduce((s, l) => s + (recalcular(l, pct).total ?? 0), 0)
 
   return (
@@ -134,7 +141,7 @@ export default function Cotizador() {
               <Chip tipo="gris" activo={filtro === 'sinventas'} n={cuenta.sinventas} onClick={() => setFiltro('sinventas')}>Sin ventas</Chip>
               <Chip tipo="amarillo" activo={filtro === 'repetidos'} n={cuenta.repetidos} onClick={() => setFiltro('repetidos')}>Repetidos</Chip>
               {totalFob > 0 && <span className="total">Total FOB: U$S {fmtUSD(totalFob)}</span>}
-              <button className="btn" onClick={async () => { const { exportarExcel } = await import('./excel'); await exportarExcel(lineas, pct, cuentaCotizada.cod_cliente, cuentaCotizada.nombre ?? '', cuentaCotizada.pais ?? '') }}>Exportar a Excel</button>
+              <button className="btn" onClick={async () => { const { exportarExcel } = await import('./excel'); await exportarExcel(lineas, pct, cuentaCotizada.cod_cliente, cuentaCotizada.nombre ?? '', cuentaCotizada.pais ?? '', colCliente) }}>Exportar a Excel</button>
             </div>
           </div>
           <div className="tabla-wrap">
@@ -145,14 +152,16 @@ export default function Cotizador() {
                   <th colSpan={4}>Costos (U$S)</th>
                   <th colSpan={6} className="g-precio">Precio (U$S)</th>
                   <th colSpan={4}>Último precio facturado</th>
-                  <th colSpan={4}>Competencia Taranto</th>
+                  <th colSpan={5 + PAISES_COMP.length}>Competencia Taranto (U$S)</th>
                 </tr>
                 <tr>
                   <th>#</th><th>Cant.</th><th>Código</th><th>Cód. público</th><th>Marca</th><th className="desc">Descripción</th>
                   <th>C. Primo</th><th>C. Ind.</th><th>C. Var.</th><th>Costo total</th>
                   <th>FOB hist.</th><th>FOB revisado</th><th>% Margen</th><th>Markup</th><th>Total</th><th>Var. Taranto</th>
                   <th>Nivel</th><th>Fecha</th><th>Cliente</th><th>País</th>
-                  <th>Código</th><th>Costo</th><th>FOB</th><th>Markup</th>
+                  <th>Código</th><th>Costo</th><th>General</th>
+                  {PAISES_COMP.map(([k, t]) => <th key={k} className={k === colCliente ? 'th-pais' : ''}>{t}</th>)}
+                  <th>FOB ref.</th><th>Markup</th>
                 </tr>
               </thead>
               <tbody>
@@ -185,6 +194,11 @@ export default function Cotizador() {
                       <td>{l.pais_hist}</td>
                       <td>{l.cod_taranto}</td>
                       <td className="n">{l.comp_costo ? fmtUSD(l.comp_costo, 4) : ''}</td>
+                      <td className="n">{l.comp_general ? fmtUSD(l.comp_general) : '-'}</td>
+                      {PAISES_COMP.map(([k]) => {
+                        const v = l[`comp_${k}` as keyof Linea] as number
+                        return <td key={k} className={'n' + (k === colCliente && v ? ' pais-cliente' : '')}>{v ? fmtUSD(v) : '-'}</td>
+                      })}
                       <td className="n">{l.comp_fob ? fmtUSD(l.comp_fob) : ''}</td>
                       <td className="n">{l.comp_markup ? fmtUSD(l.comp_markup) : ''}</td>
                     </tr>
@@ -193,7 +207,7 @@ export default function Cotizador() {
               </tbody>
             </table>
           </div>
-          <p className="nota">Costo total = Costo primo + Indirectos + {(pct * 100).toFixed(1)}% del FOB. El FOB histórico es el último precio
+          <p className="nota">Costo total = Costo primo + Indirectos + {(pct * 100).toFixed(1)}% del FOB. FOB ref. Taranto = precio del país del cliente (en verde) o, si no hay, el general. El FOB histórico es el último precio
             facturado (Factura E) a la cuenta; si no hay, en el país; si no, a cualquier cliente. Cargá un FOB revisado para recalcular margen y markup.</p>
         </section>
       )}

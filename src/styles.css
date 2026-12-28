@@ -86,3 +86,5 @@ td.cod { font-weight: bold; }
 .nivel { font-size: 11px; padding: 1px 7px; border-radius: 10px; background: #eee; }
 .nivel.cliente { background: #d8f0dc; color: #1a6b2d; } .nivel.pais { background: #dde9fb; color: #1d4f99; }
 .nivel.general { background: #f0e6d8; color: #7a4d10; } .nivel.sin-ventas { background: #eee; color: #888; }
+td.pais-cliente { background: #E2F0D9 !important; font-weight: bold; color: #1a5e20; }
+thead th.th-pais { background: #3d7a3f; }

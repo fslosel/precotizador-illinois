@@ -37,7 +37,22 @@ export type Linea = {
   comp_fob: number
   comp_markup: number
   variacion: number
+  comp_chile: number
+  comp_peru: number
+  comp_paraguay: number
+  comp_uruguay: number
+  comp_colombia: number
+  comp_usa: number
+  comp_ca: number
+  comp_venezuela: number
   // agregados en el navegador
   cantidad?: number | null
   fob_rev?: number | null
 }
+
+/** Columnas de precio Taranto por país, en el orden de la lista Penta. */
+export const PAISES_COMP = [
+  ['chile', 'Chile'], ['peru', 'Perú'], ['paraguay', 'Paraguay'], ['uruguay', 'Uruguay'],
+  ['colombia', 'Colombia'], ['usa', 'USA'], ['ca', 'Centroam.'], ['venezuela', 'Venezuela'],
+] as const
+export type PaisComp = (typeof PAISES_COMP)[number][0]
