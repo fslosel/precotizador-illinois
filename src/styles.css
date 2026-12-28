@@ -88,3 +88,5 @@ td.cod { font-weight: bold; }
 .nivel.general { background: #f0e6d8; color: #7a4d10; } .nivel.sin-ventas { background: #eee; color: #888; }
 td.pais-cliente { background: #E2F0D9 !important; font-weight: bold; color: #1a5e20; }
 thead th.th-pais { background: #3d7a3f; }
+td.rev-mod { background: #FFD59E !important; }
+.fob-rev.mod { background: #FFB45C; border-color: #E08A1E; font-weight: bold; }

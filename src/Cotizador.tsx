@@ -152,7 +152,7 @@ export default function Cotizador() {
                   <th colSpan={1}>Costo (U$S)</th>
                   <th colSpan={5} className="g-precio">Precio (U$S)</th>
                   <th colSpan={4}>Último precio facturado</th>
-                  <th colSpan={5 + PAISES_COMP.length}>Competencia Taranto (U$S)</th>
+                  <th colSpan={4 + PAISES_COMP.length}>Competencia Taranto (U$S)</th>
                 </tr>
                 <tr>
                   <th>#</th><th>Cant.</th><th>Código</th><th>Cód. público</th><th>Marca</th><th className="desc">Descripción</th>
@@ -161,7 +161,7 @@ export default function Cotizador() {
                   <th>Nivel</th><th>Fecha</th><th>Cliente</th><th>País</th>
                   <th>Código</th><th>Costo</th><th>General</th>
                   {PAISES_COMP.map(([k, t]) => <th key={k} className={k === colCliente ? 'th-pais' : ''}>{t}</th>)}
-                  <th>FOB ref.</th><th>Markup</th>
+                  <th>FOB ref.</th>
                 </tr>
               </thead>
               <tbody>
@@ -178,7 +178,7 @@ export default function Cotizador() {
                       <td className="desc" title={l.descripcion ?? ''}>{l.descripcion}</td>
                       <td className="n">{l.existe && c.costoTotal == null ? <span className="badge naranja">Sin costo</span> : fmtUSD(c.costoTotal)}</td>
                       <td className="n">{l.fob ? fmtUSD(l.fob) : ''}</td>
-                      <td className="n"><input className="fob-rev" inputMode="decimal" defaultValue={l.fob_rev ?? ''}
+                      <td className={'n' + (l.fob_rev != null ? ' rev-mod' : '')}><input className={'fob-rev' + (l.fob_rev != null ? ' mod' : '')} inputMode="decimal" defaultValue={l.fob_rev ?? ''}
                         placeholder={l.fob ? fmtUSD(l.fob) : '—'} onBlur={(e) => setFobRev(l.orden, e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></td>
                       <td className={'n ' + (c.margen < 0 ? 'neg' : '')}>{c.fob ? fmtPct(c.margen) : ''}</td>
@@ -196,7 +196,6 @@ export default function Cotizador() {
                         return <td key={k} className={'n' + (k === colCliente && v ? ' pais-cliente' : '')}>{v ? fmtUSD(v) : '-'}</td>
                       })}
                       <td className="n">{l.comp_fob ? fmtUSD(l.comp_fob) : ''}</td>
-                      <td className="n">{l.comp_markup ? fmtUSD(l.comp_markup) : ''}</td>
                     </tr>
                   )
                 })}
