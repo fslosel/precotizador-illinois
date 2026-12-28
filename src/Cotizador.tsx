@@ -266,7 +266,7 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
                 <tr>
                   <th>#</th><th>Cant.</th><th>Código</th><th>Cód. público</th><th>Marca</th><th className="desc">Descripción</th>
                   <th>Costo total</th>
-                  <th>FOB hist.</th><th>FOB revisado</th><th>% Margen</th><th>Markup</th><th>Total</th>
+                  <th>FOB hist.</th><th>FOB revisado</th><th className="th-margen">% Margen</th><th>Markup</th><th>Total</th>
                   <th>Nivel</th><th>Fecha</th><th>Cliente</th><th>País</th>
                   <th>Código</th><th>Costo</th><th>General</th>
                   {PAISES_COMP.map(([k, t]) => <th key={k} className={k === colCliente ? 'th-pais' : ''}>{t}</th>)}
@@ -290,7 +290,7 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
                       <td className={'n' + (l.fob_rev != null ? ' rev-mod' : '')}><input className={'fob-rev' + (l.fob_rev != null ? ' mod' : '')} inputMode="decimal" defaultValue={l.fob_rev ?? ''}
                         placeholder={l.fob ? fmtUSD(l.fob) : '—'} onBlur={(e) => setFobRev(l.orden, e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></td>
-                      <td className={'n ' + (c.margen < 0 ? 'neg' : '')}>{c.fob ? fmtPct(c.margen) : ''}</td>
+                      <td className={'n margen ' + (c.margen < 0 ? 'neg' : '')}>{c.fob ? fmtPct(c.margen) : ''}</td>
                       <td className="n">{c.fob && c.costoTotal ? fmtPct(c.markup) : ''}</td>
                       <td className="n">{fmtUSD(c.total)}</td>
                       <td><span className={'nivel ' + l.nivel.replace(' ', '-')}>{NIVEL[l.nivel]}</span></td>

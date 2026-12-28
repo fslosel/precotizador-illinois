@@ -47,7 +47,7 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
   // [título, ancho, formato]
   type Col = [string, number, string?]
   const cols: Col[] = [
-    ['#', 5], ['Cant.', 8], ['Código interno', 13], ['Código público', 16], ['Marca', 14], ['Descripción', 38],
+    ['#', 5], ['Cant.', 8], ['Código interno', 13], ['Código público', 16], ['Marca', 14], ['Descripción', 30],
     ['C. Primo', 10, '#,##0.00'], ['C. Ind.', 10, '#,##0.00'], ['C. Var.', 10, '#,##0.00'], ['Costo total', 11, '#,##0.00'],
     ['FOB histórico', 12, '#,##0.00'], ['FOB revisado', 12, '#,##0.00'], ['FOB final', 11, '#,##0.00'],
     ['% Margen', 10, '0.00%'], ['Markup', 10, '0.00%'], ['Total FOB', 12, '#,##0.00'],
@@ -91,6 +91,7 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
     c.font = { name: 'Arial', size: 10, bold: true, color: { argb: WHITE } }
     c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BLACK } }
     c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
+    if (titulo === '% Margen') c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E5E20' } }
   })
   h.height = 30
 
@@ -124,6 +125,7 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
       if (colsPais.has(col)) cell.alignment = { horizontal: 'right' }
       if (l.repetido) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AMARILLO } }
       else if (!l.existe) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ROSA } }
+      if (col === 14) cell.font = { ...cell.font, bold: true }
       if (col === 12 && l.fob_rev != null) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFD59E' } }
       if (col === colPaisCliente && cell.value !== '-' && cell.value != null) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: VERDE } }
