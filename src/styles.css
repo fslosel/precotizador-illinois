@@ -90,3 +90,16 @@ td.pais-cliente { background: #E2F0D9 !important; font-weight: bold; color: #1a5
 thead th.th-pais { background: #3d7a3f; }
 td.rev-mod { background: #FFD59E !important; }
 .fob-rev.mod { background: #FFB45C; border-color: #E08A1E; font-weight: bold; }
+
+.tabs { display: flex; gap: 4px; margin-right: auto; }
+.tabs button { background: none; border: 0; padding: 8px 14px; font-size: 14px; border-bottom: 3px solid transparent; color: #444; }
+.tabs button.activo { border-bottom-color: var(--rojo); color: #000; font-weight: bold; }
+.barra h1 { flex: 0 0 auto; }
+.barra-guardar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 4px 0 12px; border-bottom: 1px solid #eee; margin-bottom: 10px; }
+.estado-cot { font-size: 13px; flex-basis: 100%; color: #333; }
+.sin-guardar { color: #c26a00; font-weight: bold; }
+.input-titulo { padding: 7px 10px; border: 1px solid var(--gris-2); border-radius: 6px; width: 280px; }
+.input-obs { padding: 7px 10px; border: 1px solid var(--gris-2); border-radius: 6px; flex: 1; min-width: 200px; }
+.aviso-conflicto { background: #fff4e5; border: 1px solid #f0b46a; color: #7a4100; padding: 8px 12px; border-radius: 6px; font-size: 13px; display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+tr.clickable { cursor: pointer; }
+.tabla-guardadas td { padding: 6px 10px; }

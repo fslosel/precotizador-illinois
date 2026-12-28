@@ -37,3 +37,4 @@ export const fmtUSD = (v: number | null | undefined, d = 2) =>
 export const fmtPct = (v: number | null | undefined) =>
   v == null ? '' : (v * 100).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%'
 export const fmtFecha = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '')
+export const fmtFechaHora = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })

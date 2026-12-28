@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, PAISES_COMP, type Cliente, type Linea, type PaisComp } from './supabase'
-import { fmtFecha, fmtPct, fmtUSD, parsearPegado, recalcular } from './calc'
+import { fmtFecha, fmtFechaHora, fmtPct, fmtUSD, parsearPegado, recalcular } from './calc'
 
 const LOTE = 400 // códigos por consulta
 type Filtro = 'todos' | 'inexistentes' | 'sincosto' | 'sinventas' | 'repetidos'
 const NIVEL: Record<string, string> = { cliente: 'Cliente', pais: 'País', general: 'General', 'sin ventas': 'Sin ventas' }
 
-export default function Cotizador() {
+export type MetaCot = { id: string; numero: number; version: number; creado: string; creado_por: string | null; modificado: string; modificado_por: string | null }
+
+export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: string | null; onAbierta: () => void; email: string }) {
   const [clientes, setClientes] = useState<Cliente[]>([])
   const [pct, setPct] = useState(0.04)
   const [cuentaTxt, setCuentaTxt] = useState('')
@@ -19,6 +21,13 @@ export default function Cotizador() {
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const fileRef = useRef<HTMLInputElement>(null)
   const [mapaPaises, setMapaPaises] = useState<Record<string, PaisComp>>({})
+  const [meta, setMeta] = useState<MetaCot | null>(null)
+  const [titulo, setTitulo] = useState('')
+  const [obs, setObs] = useState('')
+  const [dirty, setDirty] = useState(false)
+  const [guardando, setGuardando] = useState(false)
+  const [aviso, setAviso] = useState('')
+  const [carga, setCarga] = useState(0) // fuerza refresco de inputs al cargar
 
   useEffect(() => {
     supabase.from('clientes').select('cod_cliente,nombre,pais').neq('cod_cliente', '0').order('nombre')
@@ -44,6 +53,13 @@ export default function Cotizador() {
     if (!cliente) { setError('Elegí una cuenta de la lista.'); return }
     if (!items.length) { setError('Ingresá al menos un código.'); return }
     const out: Linea[] = []
+    // conserva FOB revisado y cantidad ya cargados si se recalcula la misma cuenta
+    const previos = new Map<string, (number | null)[]>()
+    if (cuentaCotizada?.cod_cliente === cliente.cod_cliente)
+      for (const l of lineas) {
+        const k = l.codigo.toLowerCase()
+        previos.set(k, [...(previos.get(k) ?? []), l.fob_rev ?? null])
+      }
     try {
       for (let i = 0; i < items.length; i += LOTE) {
         setTrabajando(`Procesando ${Math.min(i + LOTE, items.length)} de ${items.length}…`)
@@ -52,7 +68,7 @@ export default function Cotizador() {
         if (error) throw error
         for (const l of data as Linea[]) {
           const src = lote[l.orden - 1]
-          out.push({ ...l, orden: i + l.orden, cantidad: src?.cantidad ?? null, fob_rev: null })
+          out.push({ ...l, orden: i + l.orden, cantidad: src?.cantidad ?? null, fob_rev: previos.get(l.codigo.toLowerCase())?.shift() ?? null })
         }
       }
       // repetidos entre lotes
@@ -62,10 +78,88 @@ export default function Cotizador() {
       setLineas(out)
       setCuentaCotizada(cliente)
       setFiltro('todos')
+      setDirty(true)
+      setCarga((c) => c + 1)
     } catch (e: any) {
       setError(e.message ?? String(e))
     } finally { setTrabajando('') }
   }
+
+  // abrir una cotización guardada
+  useEffect(() => {
+    if (!abrirId) return
+    ;(async () => {
+      const { data, error } = await supabase.from('cotizaciones').select('*').eq('id', abrirId).single()
+      onAbierta()
+      if (error || !data) { setError('No pude abrir la cotización: ' + (error?.message ?? '')); return }
+      cargarGuardada(data)
+    })()
+  }, [abrirId])
+
+  function cargarGuardada(data: any) {
+    const ls = (data.items ?? []) as Linea[]
+    setLineas(ls)
+    setCuentaCotizada({ cod_cliente: data.cod_cliente, nombre: data.nombre_cliente, pais: data.pais })
+    setCuentaTxt(`${data.cod_cliente} — ${data.nombre_cliente ?? ''} (${data.pais ?? ''})`)
+    setTexto(ls.map((l) => (l.cantidad != null ? `${l.codigo}\t${l.cantidad}` : l.codigo)).join('\n'))
+    setTitulo(data.titulo ?? ''); setObs(data.observaciones ?? '')
+    setMeta({ id: data.id, numero: data.numero, version: data.version, creado: data.creado, creado_por: data.creado_por, modificado: data.modificado, modificado_por: data.modificado_por })
+    setDirty(false); setAviso(''); setFiltro('todos'); setError('')
+    setCarga((c) => c + 1)
+  }
+
+  async function guardar(comoNueva = false) {
+    const m = comoNueva ? null : meta
+    if (!cuentaCotizada || !lineas.length) return
+    setGuardando(true); setError('')
+    const fila = {
+      cod_cliente: cuentaCotizada.cod_cliente, nombre_cliente: cuentaCotizada.nombre, pais: cuentaCotizada.pais,
+      titulo: titulo.trim() || null, observaciones: obs.trim() || null, items: lineas,
+      total_fob: lineas.reduce((t, l) => t + (recalcular(l, pct).total ?? 0), 0) || null,
+    }
+    const q = m
+      ? supabase.from('cotizaciones').update(fila).eq('id', m.id).eq('version', m.version).select().maybeSingle()
+      : supabase.from('cotizaciones').insert(fila).select().single()
+    const { data, error } = await q
+    setGuardando(false)
+    if (error) { setError('No se pudo guardar: ' + error.message); return }
+    if (!data) { setAviso('Otro usuario guardó cambios en esta cotización mientras la editabas. Recargala para ver su versión (tus cambios no guardados se pierden) o guardá como nueva.'); return }
+    setMeta({ id: data.id, numero: data.numero, version: data.version, creado: data.creado, creado_por: data.creado_por, modificado: data.modificado, modificado_por: data.modificado_por })
+    setDirty(false); setAviso('')
+  }
+
+  async function recargar() {
+    if (!meta) return
+    const { data } = await supabase.from('cotizaciones').select('*').eq('id', meta.id).single()
+    if (data) cargarGuardada(data)
+  }
+
+  function guardarComoNueva() { setAviso(''); guardar(true) }
+
+  function nueva() {
+    if (dirty && !confirm('Hay cambios sin guardar. ¿Empezar una cotización nueva igual?')) return
+    setMeta(null); setLineas([]); setCuentaCotizada(null); setTexto(''); setCuentaTxt('')
+    setTitulo(''); setObs(''); setDirty(false); setAviso(''); setError('')
+  }
+
+  // aviso en tiempo real si otro usuario guarda la misma cotización
+  useEffect(() => {
+    if (!meta) return
+    const ch = supabase.channel('cot-' + meta.id)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'cotizaciones', filter: `id=eq.${meta.id}` }, (p: any) => {
+        if (p.new.version > meta.version && p.new.modificado_por !== email)
+          setAviso(`${p.new.modificado_por ?? 'Otro usuario'} guardó cambios a las ${new Date(p.new.modificado).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}.`)
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(ch) }
+  }, [meta?.id, meta?.version])
+
+  // aviso al cerrar la pestaña con cambios sin guardar
+  useEffect(() => {
+    const h = (e: BeforeUnloadEvent) => { if (dirty) { e.preventDefault(); e.returnValue = '' } }
+    window.addEventListener('beforeunload', h)
+    return () => window.removeEventListener('beforeunload', h)
+  }, [dirty])
 
   async function subirExcel(f: File | undefined) {
     if (!f) return
@@ -82,6 +176,7 @@ export default function Cotizador() {
   function setFobRev(orden: number, v: string) {
     const n = v.trim() === '' ? null : Number(v.replace(',', '.'))
     setLineas((ls) => ls.map((l) => (l.orden === orden ? { ...l, fob_rev: n != null && Number.isFinite(n) ? n : null } : l)))
+    setDirty(true)
   }
 
   const cuenta = {
@@ -129,6 +224,20 @@ export default function Cotizador() {
 
       {lineas.length > 0 && cuentaCotizada && (
         <section className="resultados">
+          <div className="barra-guardar">
+            <div className="estado-cot">
+              {meta ? <><b>Cotización N° {meta.numero}</b> · creada por {meta.creado_por} el {fmtFechaHora(meta.creado)}
+                {meta.version > 1 && <> · última modificación: {meta.modificado_por}, {fmtFechaHora(meta.modificado)}</>}</>
+                : <b>Cotización sin guardar</b>}
+              {dirty && <span className="sin-guardar"> · cambios sin guardar</span>}
+            </div>
+            <input className="input-titulo" placeholder="Título (ej. Pedido enero AMSA)" value={titulo} onChange={(e) => { setTitulo(e.target.value); setDirty(true) }} />
+            <input className="input-obs" placeholder="Observaciones" value={obs} onChange={(e) => { setObs(e.target.value); setDirty(true) }} />
+            <button className="btn" onClick={() => guardar()} disabled={guardando || (!dirty && !!meta)}>{guardando ? 'Guardando…' : meta ? 'Guardar cambios' : 'Guardar cotización'}</button>
+            <button className="btn-sec" onClick={nueva}>Nueva</button>
+          </div>
+          {aviso && <div className="aviso-conflicto">{aviso} <button className="btn-sec" onClick={recargar}>Recargar</button>
+            <button className="btn-sec" onClick={guardarComoNueva}>Guardar como nueva</button></div>}
           <div className="resumen">
             <div className="titulo-res">
               Cuenta <b>{cuentaCotizada.cod_cliente}</b> — {cuentaCotizada.nombre} · {cuentaCotizada.pais}
@@ -169,7 +278,7 @@ export default function Cotizador() {
                   const c = recalcular(l, pct)
                   const cls = [l.repetido && 'repetido', !l.existe && 'inexistente'].filter(Boolean).join(' ')
                   return (
-                    <tr key={l.orden} className={cls}>
+                    <tr key={`${carga}-${l.orden}`} className={cls}>
                       <td className="n">{l.orden}</td>
                       <td className="n">{l.cantidad ?? ''}</td>
                       <td className="cod">{l.codigo}{l.repetido && <span className="badge amarillo" title="Código repetido">R</span>}</td>
