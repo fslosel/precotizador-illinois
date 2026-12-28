@@ -15,12 +15,13 @@ export default function Cotizador() {
   const [cuentaCotizada, setCuentaCotizada] = useState<Cliente | null>(null)
   const [trabajando, setTrabajando] = useState('')
   const [error, setError] = useState('')
+  const [errorCarga, setErrorCarga] = useState('')
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     supabase.from('clientes').select('cod_cliente,nombre,pais').neq('cod_cliente', '0').order('nombre')
-      .then(({ data, error }) => { if (error) setError(error.message); else setClientes(data ?? []) })
+      .then(({ data, error }) => { if (error) setErrorCarga('No se pudo cargar la lista de clientes: ' + error.message); else setClientes(data ?? []) })
     supabase.from('parametros').select('valor').eq('clave', 'pct_gasto_variable').single()
       .then(({ data }) => { if (data) setPct(Number(data.valor)) })
   }, [])
@@ -101,6 +102,8 @@ export default function Cotizador() {
             {clientes.map((c) => <option key={c.cod_cliente} value={`${c.cod_cliente} — ${c.nombre ?? ''} (${c.pais ?? ''})`} />)}
           </datalist>
           {cliente && <div className="detalle-cuenta"><b>{cliente.nombre}</b> · {cliente.pais}</div>}
+          {!cliente && cuentaTxt.trim() && clientes.length > 0 && <div className="sub">Código no encontrado: elegí de la lista.</div>}
+          {errorCarga && <p className="err">{errorCarga}</p>}
         </div>
         <div className="campo grow">
           <label>Códigos <span className="sub">(uno por línea · pegá desde Excel · 2ª columna opcional = cantidad)</span></label>
