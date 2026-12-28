@@ -1,0 +1,74 @@
+import { useEffect, useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { supabase } from './supabase'
+import Cotizador from './Cotizador'
+
+const LOGO = import.meta.env.BASE_URL + 'illinois-logo.png'
+
+export default function App() {
+  const [session, setSession] = useState<Session | null>(null)
+  const [cargando, setCargando] = useState(true)
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setCargando(false) })
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  if (cargando) return <div className="centro">Cargando…</div>
+  if (!session) return <Login />
+  return (
+    <div className="app">
+      <header className="barra">
+        <img src={LOGO} alt="Juntas Illinois" className="logo" />
+        <h1>Pre Cotizador de Exportación</h1>
+        <div className="usuario">
+          <span>{session.user.email}</span>
+          <button className="btn-link" onClick={() => supabase.auth.signOut()}>Salir</button>
+        </div>
+      </header>
+      <Cotizador />
+    </div>
+  )
+}
+
+function Login() {
+  const [email, setEmail] = useState('')
+  const [estado, setEstado] = useState<'inicio' | 'enviando' | 'enviado' | 'error'>('inicio')
+  const [error, setError] = useState('')
+
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault()
+    setEstado('enviando')
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: { shouldCreateUser: false, emailRedirectTo: window.location.origin + import.meta.env.BASE_URL },
+    })
+    if (error) {
+      setEstado('error')
+      setError(/signups not allowed|not found|otp/i.test(error.message)
+        ? 'Ese email no está autorizado. Pedí acceso al administrador.'
+        : error.message)
+    } else setEstado('enviado')
+  }
+
+  return (
+    <div className="login">
+      <form className="tarjeta" onSubmit={enviar}>
+        <img src={LOGO} alt="Juntas Illinois" className="logo-login" />
+        <h2>Pre Cotizador de Exportación</h2>
+        {estado === 'enviado' ? (
+          <p className="ok">Te enviamos un enlace a <b>{email}</b>. Abrilo desde este mismo equipo para ingresar.</p>
+        ) : (
+          <>
+            <label>Email corporativo</label>
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@juntasillinois.com" autoFocus />
+            <button className="btn" disabled={estado === 'enviando'}>{estado === 'enviando' ? 'Enviando…' : 'Recibir enlace de acceso'}</button>
+            {estado === 'error' && <p className="err">{error}</p>}
+            <p className="nota">No hace falta contraseña: te llega un enlace por email.</p>
+          </>
+        )}
+      </form>
+    </div>
+  )
+}
