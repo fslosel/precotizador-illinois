@@ -35,5 +35,5 @@ export function parsearPegado(texto: string): { codigo: string; cantidad: number
 export const fmtUSD = (v: number | null | undefined, d = 2) =>
   v == null ? '' : v.toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d })
 export const fmtPct = (v: number | null | undefined) =>
-  v == null ? '' : (v * 100).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%'
+  v == null ? '' : (v * 100).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%'
 export const fmtFecha = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '')

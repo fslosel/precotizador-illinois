@@ -48,18 +48,18 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
   type Col = [string, number, string?]
   const cols: Col[] = [
     ['#', 5], ['Cant.', 8], ['Código interno', 13], ['Código público', 16], ['Marca', 14], ['Descripción', 38],
-    ['C. Primo', 10, '#,##0.0000'], ['C. Ind.', 10, '#,##0.0000'], ['C. Var.', 10, '#,##0.0000'], ['Costo total', 11, '#,##0.0000'],
+    ['C. Primo', 10, '#,##0.00'], ['C. Ind.', 10, '#,##0.00'], ['C. Var.', 10, '#,##0.00'], ['Costo total', 11, '#,##0.00'],
     ['FOB histórico', 12, '#,##0.00'], ['FOB revisado', 12, '#,##0.00'], ['FOB final', 11, '#,##0.00'],
-    ['% Margen', 10, '0.0%'], ['Markup', 10, '0.0%'], ['Total FOB', 12, '#,##0.00'],
+    ['% Margen', 10, '0.00%'], ['Markup', 10, '0.00%'], ['Total FOB', 12, '#,##0.00'],
     ['Nivel precio', 12], ['Fecha', 11, 'dd/mm/yyyy'], ['Cliente (último precio)', 30], ['País', 12],
-    ['Cód. Taranto', 13], ['Costo Taranto', 12, '#,##0.0000'], ['Taranto General', 11, '#,##0.00'],
+    ['Cód. Taranto', 13], ['Costo Taranto', 12, '#,##0.00'], ['Taranto General', 11, '#,##0.00'],
     ...PAISES_COMP.map(([, t]) => [`Taranto ${t}`, 11, '#,##0.00'] as Col),
-    ['FOB ref. Taranto', 12, '#,##0.00'], ['Markup Taranto', 12, '0.00'], ['Variación vs Taranto', 13, '0.0%'],
+    ['FOB ref. Taranto', 12, '#,##0.00'], ['Markup Taranto', 12, '0.00'],
     ['Observaciones', 28],
   ]
   const colPaisCliente = colCliente ? 24 + PAISES_COMP.findIndex(([k]) => k === colCliente) : -1
   const colsPais = new Set(PAISES_COMP.map((_, i) => 24 + i).concat([23]))
-  ws.columns = cols.map(([, w]) => ({ width: w }))
+  ws.columns = cols.map(([t, w]) => ({ width: w, hidden: ['C. Primo', 'C. Ind.', 'C. Var.'].includes(t) }))
   const nc = cols.length
 
   try {
@@ -112,7 +112,7 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
       l.nivel, l.fecha ? new Date(Date.UTC(+l.fecha.slice(0, 4), +l.fecha.slice(5, 7) - 1, +l.fecha.slice(8, 10))) : null, l.cliente_hist, l.pais_hist,
       l.cod_taranto, l.comp_costo || null, l.comp_general || '-',
       ...PAISES_COMP.map(([k]) => (l[`comp_${k}` as keyof Linea] as number) || '-'),
-      l.comp_fob || null, l.comp_markup || null, c.variacion || null,
+      l.comp_fob || null, l.comp_markup || null,
       obs || null,
     ]
     if (c.total) totalFob += c.total

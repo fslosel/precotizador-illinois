@@ -149,15 +149,15 @@ export default function Cotizador() {
               <thead>
                 <tr className="grupos">
                   <th colSpan={6}>Producto</th>
-                  <th colSpan={4}>Costos (U$S)</th>
-                  <th colSpan={6} className="g-precio">Precio (U$S)</th>
+                  <th colSpan={1}>Costo (U$S)</th>
+                  <th colSpan={5} className="g-precio">Precio (U$S)</th>
                   <th colSpan={4}>Último precio facturado</th>
                   <th colSpan={5 + PAISES_COMP.length}>Competencia Taranto (U$S)</th>
                 </tr>
                 <tr>
                   <th>#</th><th>Cant.</th><th>Código</th><th>Cód. público</th><th>Marca</th><th className="desc">Descripción</th>
-                  <th>C. Primo</th><th>C. Ind.</th><th>C. Var.</th><th>Costo total</th>
-                  <th>FOB hist.</th><th>FOB revisado</th><th>% Margen</th><th>Markup</th><th>Total</th><th>Var. Taranto</th>
+                  <th>Costo total</th>
+                  <th>FOB hist.</th><th>FOB revisado</th><th>% Margen</th><th>Markup</th><th>Total</th>
                   <th>Nivel</th><th>Fecha</th><th>Cliente</th><th>País</th>
                   <th>Código</th><th>Costo</th><th>General</th>
                   {PAISES_COMP.map(([k, t]) => <th key={k} className={k === colCliente ? 'th-pais' : ''}>{t}</th>)}
@@ -176,10 +176,7 @@ export default function Cotizador() {
                       <td>{l.existe ? l.cod_publico : <span className="badge rojo">No existe</span>}</td>
                       <td>{l.marca}</td>
                       <td className="desc" title={l.descripcion ?? ''}>{l.descripcion}</td>
-                      <td className="n">{fmtUSD(l.c_primo, 4)}</td>
-                      <td className="n">{fmtUSD(l.c_ind, 4)}</td>
-                      <td className="n">{fmtUSD(l.c_var, 4)}</td>
-                      <td className="n">{l.existe && c.costoTotal == null ? <span className="badge naranja">Sin costo</span> : fmtUSD(c.costoTotal, 4)}</td>
+                      <td className="n">{l.existe && c.costoTotal == null ? <span className="badge naranja">Sin costo</span> : fmtUSD(c.costoTotal)}</td>
                       <td className="n">{l.fob ? fmtUSD(l.fob) : ''}</td>
                       <td className="n"><input className="fob-rev" inputMode="decimal" defaultValue={l.fob_rev ?? ''}
                         placeholder={l.fob ? fmtUSD(l.fob) : '—'} onBlur={(e) => setFobRev(l.orden, e.target.value)}
@@ -187,13 +184,12 @@ export default function Cotizador() {
                       <td className={'n ' + (c.margen < 0 ? 'neg' : '')}>{c.fob ? fmtPct(c.margen) : ''}</td>
                       <td className="n">{c.fob && c.costoTotal ? fmtPct(c.markup) : ''}</td>
                       <td className="n">{fmtUSD(c.total)}</td>
-                      <td className={'n ' + (c.variacion < 0 ? 'neg' : '')}>{c.variacion ? fmtPct(c.variacion) : ''}</td>
                       <td><span className={'nivel ' + l.nivel.replace(' ', '-')}>{NIVEL[l.nivel]}</span></td>
                       <td>{fmtFecha(l.fecha)}</td>
                       <td className="cli" title={l.cliente_hist ?? ''}>{l.cliente_hist}</td>
                       <td>{l.pais_hist}</td>
                       <td>{l.cod_taranto}</td>
-                      <td className="n">{l.comp_costo ? fmtUSD(l.comp_costo, 4) : ''}</td>
+                      <td className="n">{l.comp_costo ? fmtUSD(l.comp_costo) : ''}</td>
                       <td className="n">{l.comp_general ? fmtUSD(l.comp_general) : '-'}</td>
                       {PAISES_COMP.map(([k]) => {
                         const v = l[`comp_${k}` as keyof Linea] as number
