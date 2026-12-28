@@ -172,8 +172,9 @@ function Cambios({ filas }: { filas: any[] }) {
         <tbody>{filas.map((f) => (
           <tr key={f.clave}><td className="cod">{f.clave}</td>
             {campos.map((c) => String(f.antes[c] ?? '') !== String(f.despues[c] ?? '')
-              ? <td key={c} className="n"><span className="antes">{fmt(f.antes[c])}</span> → <b>{fmt(f.despues[c])}</b></td>
-              : <td key={c} className="n sub">{fmt(f.despues[c])}</td>)}
+              ? <td key={c} className="celda-cambio" title={`${fmt(f.antes[c])} → ${fmt(f.despues[c])}`}>
+                  <div className="antes">{fmt(f.antes[c])}</div><div><b>{fmt(f.despues[c])}</b></div></td>
+              : <td key={c} className="celda-cambio sub" title={String(fmt(f.despues[c]))}>{fmt(f.despues[c])}</td>)}
           </tr>))}</tbody></table>
       <p className="sub" style={{ padding: '4px 8px' }}>Muestra de hasta 25 registros con cambios.</p>
     </div>

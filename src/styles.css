@@ -130,3 +130,5 @@ td.margen { font-weight: bold; }
 .tabla-editor input { border-color: #e2e2e2; }
 .acciones-fila { display: flex; gap: 8px; align-items: center; }
 .acciones-fila .btn { padding: 4px 10px; font-size: 12px; }
+.celda-cambio { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
+.celda-cambio div { overflow: hidden; text-overflow: ellipsis; }
