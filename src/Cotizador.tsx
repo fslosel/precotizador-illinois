@@ -173,10 +173,14 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
     if (fileRef.current) fileRef.current.value = ''
   }
 
-  function setFobRev(orden: number, v: string) {
-    const n = v.trim() === '' ? null : Number(v.replace(',', '.'))
-    setLineas((ls) => ls.map((l) => (l.orden === orden ? { ...l, fob_rev: n != null && Number.isFinite(n) ? n : null } : l)))
+  function setFobRev(orden: number, v: string): number | null {
+    let t = v.trim()
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.')
+    const n = t === '' ? null : Number(t)
+    const val = n != null && Number.isFinite(n) ? n : null
+    setLineas((ls) => ls.map((l) => (l.orden === orden ? { ...l, fob_rev: val } : l)))
     setDirty(true)
+    return val
   }
 
   const cuenta = {
@@ -287,8 +291,8 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
                       <td className="desc" title={l.descripcion ?? ''}>{l.descripcion}</td>
                       <td className="n">{l.existe && c.costoTotal == null ? <span className="badge naranja">Sin costo</span> : fmtUSD(c.costoTotal)}</td>
                       <td className="n">{l.fob ? fmtUSD(l.fob) : ''}</td>
-                      <td className={'n' + (l.fob_rev != null ? ' rev-mod' : '')}><input className={'fob-rev' + (l.fob_rev != null ? ' mod' : '')} inputMode="decimal" defaultValue={l.fob_rev ?? ''}
-                        placeholder={l.fob ? fmtUSD(l.fob) : '—'} onBlur={(e) => setFobRev(l.orden, e.target.value)}
+                      <td className="n"><input className={'fob-rev' + (l.fob_rev != null ? ' mod' : '')} inputMode="decimal" defaultValue={l.fob_rev != null ? fmtUSD(l.fob_rev) : ''}
+                        placeholder={l.fob ? fmtUSD(l.fob) : '—'} onBlur={(e) => { const n = setFobRev(l.orden, e.target.value); e.target.value = n != null ? fmtUSD(n) : '' }}
                         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></td>
                       <td className={'n margen ' + (c.margen < 0 ? 'neg' : '')}>{c.fob ? fmtPct(c.margen) : ''}</td>
                       <td className="n">{c.fob && c.costoTotal ? fmtPct(c.markup) : ''}</td>
