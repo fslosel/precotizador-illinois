@@ -126,7 +126,7 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
       if (l.repetido) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AMARILLO } }
       else if (!l.existe) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ROSA } }
       if (col === 14) cell.font = { ...cell.font, bold: true }
-      if (col === 12 && l.fob_rev != null) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFD59E' } }
+      if (col === 12 && l.fob_rev != null) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFB45C' } }
       if (col === colPaisCliente && cell.value !== '-' && cell.value != null) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: VERDE } }
         cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF1A5E20' } }
