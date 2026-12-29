@@ -52,7 +52,7 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
 
   async function cotizar() {
     setError('')
-    if (!cliente) { setError('Elegí una cuenta de la lista.'); return }
+    if (!cliente) { setError('Elegí un cliente de la lista.'); return }
     if (!items.length) { setError('Ingresá al menos un código.'); return }
     const out: Linea[] = []
     // conserva FOB revisado y cantidad ya cargados si se recalcula la misma cuenta
@@ -231,14 +231,14 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
     <main className="contenido">
       <section className="panel">
         <div className="campo">
-          <label>Cuenta</label>
+          <label>CLIENTE</label>
           <input list="lista-clientes" value={cuentaTxt} onChange={(e) => setCuentaTxt(e.target.value)}
             placeholder="Buscá por código o nombre…" className="input-cuenta" />
           <datalist id="lista-clientes">
             {clientes.map((c) => <option key={c.cod_cliente} value={`${c.cod_cliente} — ${c.nombre ?? ''} (${c.pais ?? ''})`} />)}
           </datalist>
           {cliente && <div className="detalle-cuenta"><b>{cliente.nombre}</b> · {cliente.pais}</div>}
-          {!cliente && cuentaTxt.trim() && clientes.length > 0 && <div className="sub">Código no encontrado: elegí de la lista.</div>}
+          {!cliente && cuentaTxt.trim() && clientes.length > 0 && <div className="sub">Cliente no encontrado: elegí de la lista.</div>}
           {errorCarga && <p className="err">{errorCarga}</p>}
         </div>
         <div className="campo grow">
@@ -274,8 +274,8 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
             <button className="btn-sec" onClick={guardarComoNueva}>Guardar como nueva</button></div>}
           <div className="resumen">
             <div className="titulo-res">
-              Cuenta <b>{cuentaCotizada.cod_cliente}</b> — {cuentaCotizada.nombre} · {cuentaCotizada.pais}
-              {cliente && cliente.cod_cliente !== cuentaCotizada.cod_cliente && <span className="aviso"> · Cambiaste la cuenta: volvé a cotizar</span>}
+              Cliente <b>{cuentaCotizada.cod_cliente}</b> — {cuentaCotizada.nombre} · {cuentaCotizada.pais}
+              {cliente && cliente.cod_cliente !== cuentaCotizada.cod_cliente && <span className="aviso"> · Cambiaste el cliente: volvé a cotizar</span>}
             </div>
             <div className="chips">
               <Chip activo={filtro === 'todos'} onClick={() => setFiltro('todos')}>Todos {lineas.length}</Chip>

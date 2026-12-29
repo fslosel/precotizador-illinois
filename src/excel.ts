@@ -80,7 +80,7 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
   ws.mergeCells(5, 1, 5, nc)
   const s = ws.getCell(5, 1)
   const hoy = new Date().toLocaleDateString('es-AR')
-  s.value = `Cuenta ${cuenta} — ${nombre} — ${pais}   ·   Fecha: ${hoy}   ·   Precios en U$S`
+  s.value = `Cliente ${cuenta} — ${nombre} — ${pais}   ·   Fecha: ${hoy}   ·   Precios en U$S`
   s.font = { name: 'Arial', size: 10 }
   s.alignment = { horizontal: 'center' }
 
