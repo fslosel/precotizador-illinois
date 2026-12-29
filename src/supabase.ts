@@ -5,8 +5,13 @@ import { createClient } from '@supabase/supabase-js'
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_KEY as string
 
+// Ingreso con enlace atado al navegador (PKCE): el enlace pedido desde la pantalla de acceso solo funciona
+// en el navegador que lo pidió, así que reenviarlo no da acceso. La única excepción es el enlace de la
+// invitación inicial (lo genera el administrador): se acepta solo cuando la página se abre desde ese enlace.
+const esEnlaceDeInvitacion = typeof window !== 'undefined' && /(^|[#&])access_token=/.test(window.location.hash)
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { flowType: 'implicit', persistSession: true, detectSessionInUrl: true },
+  auth: { flowType: esEnlaceDeInvitacion ? 'implicit' : 'pkce', persistSession: true, detectSessionInUrl: true },
 })
 
 export type Cliente = { cod_cliente: string; nombre: string | null; pais: string | null }

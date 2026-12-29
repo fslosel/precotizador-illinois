@@ -86,7 +86,7 @@ function Login() {
         <img src={LOGO} alt="Juntas Illinois" className="logo-login" />
         <h2>Pre Cotizador de Exportación</h2>
         {estado === 'enviado' ? (
-          <p className="ok">Te enviamos un enlace a <b>{email}</b>. Abrilo desde este mismo equipo para ingresar.</p>
+          <p className="ok">Te enviamos un enlace a <b>{email}</b>. Abrilo <b>en este mismo navegador</b> y dentro de los próximos 5 minutos. Por seguridad, el enlace no funciona en otro equipo ni si se reenvía.</p>
         ) : (
           <>
             <label>Email corporativo</label>
