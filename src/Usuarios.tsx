@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { fmtFechaHora } from './calc'
 
-type U = { email: string; nombre: string | null; activo: boolean; alta: string; alta_por: string | null; registrado: boolean; ultimo_ingreso: string | null }
+type U = { email: string; nombre: string | null; activo: boolean; es_admin: boolean; alta: string; alta_por: string | null; registrado: boolean; ultimo_ingreso: string | null }
 
 export default function Usuarios({ onVolver, yo }: { onVolver: () => void; yo: string }) {
   const [lista, setLista] = useState<U[]>([])
@@ -11,12 +11,13 @@ export default function Usuarios({ onVolver, yo }: { onVolver: () => void; yo: s
   const [enviando, setEnviando] = useState(false)
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
+  const [soyAdmin, setSoyAdmin] = useState(false)
 
   async function cargar() {
     const { data, error } = await supabase.rpc('usuarios_estado')
     if (error) setError(error.message); else setLista(data ?? [])
   }
-  useEffect(() => { cargar() }, [])
+  useEffect(() => { cargar(); supabase.rpc('es_admin').then(({ data }) => setSoyAdmin(!!data)) }, [])
 
   async function invitar(em: string, nom: string | null) {
     setEnviando(true); setMsg(''); setError('')
@@ -58,7 +59,7 @@ export default function Usuarios({ onVolver, yo }: { onVolver: () => void; yo: s
             <tbody>
               {lista.map((u) => (
                 <tr key={u.email} className={u.activo ? '' : 'inactivo'}>
-                  <td><b>{u.email}</b>{u.email === yo.toLowerCase() && <span className="sub"> (vos)</span>}</td>
+                  <td><b>{u.email}</b>{u.email === yo.toLowerCase() && <span className="sub"> (vos)</span>}{u.es_admin && <span className="badge admin">Administrador</span>}</td>
                   <td>{u.nombre}</td>
                   <td>{!u.activo ? <span className="badge rojo">Dado de baja</span> : u.registrado ? <span className="nivel cliente">Activo</span> : <span className="nivel general">Invitación pendiente</span>}</td>
                   <td>{u.ultimo_ingreso ? fmtFechaHora(u.ultimo_ingreso) : '—'}</td>
@@ -66,13 +67,14 @@ export default function Usuarios({ onVolver, yo }: { onVolver: () => void; yo: s
                   <td>{u.alta_por}</td>
                   <td className="acciones-fila">
                     {u.activo && !u.ultimo_ingreso && <button className="btn-link" disabled={enviando} onClick={() => invitar(u.email, u.nombre)}>Reenviar invitación</button>}
-                    {u.email !== yo.toLowerCase() && <button className="btn-link" onClick={() => cambiarActivo(u)}>{u.activo ? 'Dar de baja' : 'Volver a habilitar'}</button>}
+                    {soyAdmin && u.email !== yo.toLowerCase() && !u.es_admin && <button className="btn-link" onClick={() => cambiarActivo(u)}>{u.activo ? 'Dar de baja' : 'Volver a habilitar'}</button>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        {!soyAdmin && <p className="nota">Solo los administradores pueden dar de baja o volver a habilitar usuarios.</p>}
         <p className="nota">El servicio de email gratuito de Supabase permite pocos envíos por hora. Si una invitación no llega, la persona igual queda autorizada: puede ingresar pidiendo el enlace desde la pantalla de acceso.</p>
       </section>
     </main>

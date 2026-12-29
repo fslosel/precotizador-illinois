@@ -153,3 +153,4 @@ td.margen { font-weight: bold; }
 .form-invitar { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
 .form-invitar input { padding: 8px 10px; border: 1px solid var(--gris-2); border-radius: 6px; min-width: 240px; }
 tr.inactivo td { color: #999; }
+.badge.admin { background: #1d4f99; color: #fff; }
