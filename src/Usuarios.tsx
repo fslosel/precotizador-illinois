@@ -46,11 +46,11 @@ export default function Usuarios({ onVolver, yo }: { onVolver: () => void; yo: s
           <h2 style={{ margin: '0 12px 0 4px', fontSize: 17 }}>Usuarios</h2>
         </div>
         <p className="sub">Solo los usuarios de esta lista pueden ver y modificar datos. Al invitar a alguien le llega un email con el enlace de acceso.</p>
-        <form className="form-invitar" onSubmit={(e) => { e.preventDefault(); invitar(email, nombre) }}>
+        {soyAdmin && <form className="form-invitar" onSubmit={(e) => { e.preventDefault(); invitar(email, nombre) }}>
           <input type="email" required placeholder="email@empresa.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           <input placeholder="Nombre (opcional)" value={nombre} onChange={(e) => setNombre(e.target.value)} />
           <button className="btn" disabled={enviando}>{enviando ? 'Enviando…' : 'Invitar usuario'}</button>
-        </form>
+        </form>}
         {msg && <p className="ok">{msg}</p>}
         {error && <p className="err">{error}</p>}
         <div className="tabla-wrap" style={{ marginTop: 10 }}>
@@ -66,7 +66,7 @@ export default function Usuarios({ onVolver, yo }: { onVolver: () => void; yo: s
                   <td>{fmtFechaHora(u.alta)}</td>
                   <td>{u.alta_por}</td>
                   <td className="acciones-fila">
-                    {u.activo && !u.ultimo_ingreso && <button className="btn-link" disabled={enviando} onClick={() => invitar(u.email, u.nombre)}>Reenviar invitación</button>}
+                    {soyAdmin && u.activo && !u.ultimo_ingreso && <button className="btn-link" disabled={enviando} onClick={() => invitar(u.email, u.nombre)}>Reenviar invitación</button>}
                     {soyAdmin && u.email !== yo.toLowerCase() && !u.es_admin && <button className="btn-link" onClick={() => cambiarActivo(u)}>{u.activo ? 'Dar de baja' : 'Volver a habilitar'}</button>}
                   </td>
                 </tr>
@@ -74,7 +74,7 @@ export default function Usuarios({ onVolver, yo }: { onVolver: () => void; yo: s
             </tbody>
           </table>
         </div>
-        {!soyAdmin && <p className="nota">Solo los administradores pueden dar de baja o volver a habilitar usuarios.</p>}
+        {!soyAdmin && <p className="nota">Solo los administradores pueden invitar, dar de baja o volver a habilitar usuarios.</p>}
         <p className="nota">El servicio de email gratuito de Supabase permite pocos envíos por hora. Si una invitación no llega, la persona igual queda autorizada: puede ingresar pidiendo el enlace desde la pantalla de acceso.</p>
       </section>
     </main>
