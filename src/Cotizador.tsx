@@ -200,6 +200,41 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
     return () => { window.removeEventListener('click', cerrar); window.removeEventListener('scroll', cerrar, true); window.removeEventListener('keydown', tecla) }
   }, [menu])
 
+  /** Navegación tipo Excel en FOB U$S y FOB revisado. */
+  function guardarOriginal(e: React.FocusEvent<HTMLInputElement>) {
+    e.target.dataset.orig = e.target.value
+    e.target.select()
+  }
+  function enfocar(col: 'mod' | 'rev', idx: number) {
+    const el = document.querySelector<HTMLInputElement>(`input[data-col="${col}"][data-idx="${idx}"]`)
+    if (el) { el.focus(); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return true }
+    return false
+  }
+  function navegar(e: React.KeyboardEvent<HTMLInputElement>, col: 'mod' | 'rev', idx: number) {
+    const el = e.currentTarget
+    const sinDestino = () => el.blur() // última fila: solo guarda
+    switch (e.key) {
+      case 'Enter':
+        e.preventDefault()
+        if (!enfocar(col, e.shiftKey ? idx - 1 : idx + 1)) sinDestino()
+        break
+      case 'ArrowDown':
+        e.preventDefault(); if (!enfocar(col, idx + 1)) sinDestino(); break
+      case 'ArrowUp':
+        e.preventDefault(); if (!enfocar(col, idx - 1)) sinDestino(); break
+      case 'Tab':
+        e.preventDefault()
+        if (!e.shiftKey) { if (!(col === 'mod' ? enfocar('rev', idx) : enfocar('mod', idx + 1))) sinDestino() }
+        else { if (!(col === 'rev' ? enfocar('mod', idx) : enfocar('rev', idx - 1))) sinDestino() }
+        break
+      case 'Escape':
+        e.preventDefault()
+        el.value = el.dataset.orig ?? el.value
+        el.blur()
+        break
+    }
+  }
+
   function toggleTarget(orden: number) {
     setLineas((ls) => ls.map((l) => (l.orden === orden ? { ...l, target: !l.target } : l)))
     setDirty(true)
@@ -313,7 +348,7 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
                 </tr>
               </thead>
               <tbody>
-                {visibles.map((l) => {
+                {visibles.map((l, idx) => {
                   const c = recalcular(l, pct)
                   const cls = [l.repetido && 'repetido', !l.existe && 'inexistente'].filter(Boolean).join(' ')
                   return (
@@ -330,11 +365,11 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
                         defaultValue={(l.fob_mod ?? l.fob) ? fmtUSD(l.fob_mod ?? l.fob) : ''}
                         title={(l.target ? 'Target del cliente, a revisar. ' : '') + (l.fob_mod != null ? `Último precio facturado: ${l.fob ? fmtUSD(l.fob) : 'sin ventas'}` : '')}
                         onBlur={(e) => { const n = setFobMod(l, e.target.value); const v = n ?? l.fob; e.target.value = v ? fmtUSD(v) : '' }}
-                        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></td>
+                        data-col="mod" data-idx={idx} onFocus={guardarOriginal} onKeyDown={(e) => navegar(e, 'mod', idx)} /></td>
                       <td className="n"><input className={'fob-rev' + (l.fob_rev != null ? ' rev' : '')} inputMode="decimal"
                         defaultValue={l.fob_rev != null ? fmtUSD(l.fob_rev) : ''}
                         onBlur={(e) => { const n = setFobRev(l.orden, e.target.value); e.target.value = n != null ? fmtUSD(n) : '' }}
-                        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></td>
+                        data-col="rev" data-idx={idx} onFocus={guardarOriginal} onKeyDown={(e) => navegar(e, 'rev', idx)} /></td>
                       <td className={'n margen ' + (c.margen < 0 ? 'neg' : '')}>{c.fob ? fmtPct(c.margen) : ''}</td>
                       <td className="n">{c.fob && c.costoTotal ? fmtPct(c.markup) : ''}</td>
                       <td className="n">{fmtUSD(c.total)}</td>
