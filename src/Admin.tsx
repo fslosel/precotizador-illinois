@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { fmtFecha, fmtFechaHora, fmtUSD } from './calc'
 import { BASES, type Tabla } from './bases'
+import Usuarios from './Usuarios'
 
 type Estado = { filas: number | null; ultima: { creado_por: string | null; aplicado: string | null; archivo: string | null } | null }
 const ORDEN: Tabla[] = ['costos', 'productos', 'ventas', 'clientes', 'competencia_taranto', 'equivalencias_taranto']
 
-export default function Admin() {
+export default function Admin({ email }: { email: string }) {
   const [estados, setEstados] = useState<Partial<Record<Tabla, Estado>>>({})
   const [importando, setImportando] = useState<Tabla | null>(null)
   const [editando, setEditando] = useState<Tabla | null>(null)
+  const [usuarios, setUsuarios] = useState(false)
 
   async function cargarEstados() {
     const out: Partial<Record<Tabla, Estado>> = {}
@@ -25,12 +27,18 @@ export default function Admin() {
   }
   useEffect(() => { cargarEstados() }, [])
 
+  if (usuarios) return <Usuarios yo={email} onVolver={() => setUsuarios(false)} />
   if (importando) return <Importar tabla={importando} onFin={() => { setImportando(null); cargarEstados() }} />
   if (editando) return <Editor tabla={editando} onVolver={() => { setEditando(null); cargarEstados() }} />
 
   return (
     <main className="contenido">
       <div className="grid-bases">
+        <div className="tarjeta-base usuarios">
+          <h3>Usuarios</h3>
+          <p className="sub">Quién puede ingresar al cotizador. Invitar, reenviar invitación o dar de baja.</p>
+          <div className="acciones"><button className="btn" onClick={() => setUsuarios(true)}>Administrar usuarios</button></div>
+        </div>
         {ORDEN.map((t) => {
           const b = BASES[t], e = estados[t]
           return (

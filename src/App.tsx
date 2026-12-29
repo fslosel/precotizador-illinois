@@ -12,6 +12,12 @@ export default function App() {
   const [cargando, setCargando] = useState(true)
   const [vista, setVista] = useState<'cotizar' | 'guardadas' | 'admin'>('cotizar')
   const [abrirId, setAbrirId] = useState<string | null>(null)
+  const [autorizado, setAutorizado] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    if (!session) { setAutorizado(null); return }
+    supabase.rpc('es_autorizado').then(({ data }) => setAutorizado(!!data))
+  }, [session?.user?.id])
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setCargando(false) })
@@ -21,6 +27,15 @@ export default function App() {
 
   if (cargando) return <div className="centro">Cargando…</div>
   if (!session) return <Login />
+  if (autorizado === null) return <div className="centro">Verificando acceso…</div>
+  if (!autorizado) return (
+    <div className="login"><div className="tarjeta">
+      <img src={LOGO} alt="Juntas Illinois" className="logo-login" />
+      <h2>Acceso no autorizado</h2>
+      <p>El email <b>{session.user.email}</b> no está habilitado para usar el Pre Cotizador. Pedile acceso a un administrador.</p>
+      <button className="btn" onClick={() => supabase.auth.signOut()}>Salir</button>
+    </div></div>
+  )
   return (
     <div className="app">
       <header className="barra">
@@ -39,7 +54,7 @@ export default function App() {
       <div style={{ display: vista === 'cotizar' ? 'block' : 'none' }}>
         <Cotizador abrirId={abrirId} onAbierta={() => setAbrirId(null)} email={session.user.email ?? ''} />
       </div>
-      {vista === 'admin' && <Admin />}
+      {vista === 'admin' && <Admin email={session.user.email ?? ''} />}
       {vista === 'guardadas' && <Guardadas onAbrir={(id) => { setAbrirId(id); setVista('cotizar') }} />}
     </div>
   )
