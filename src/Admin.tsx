@@ -242,7 +242,7 @@ const EDITOR: Record<Tabla, { clave: string; buscar: string[]; orden: string; as
     { k: 'colombia', t: 'Colombia', tipo: 'num' }, { k: 'usa', t: 'USA', tipo: 'num' }, { k: 'ca', t: 'Centroam.', tipo: 'num' }, { k: 'venezuela', t: 'Venezuela', tipo: 'num' }] },
   equivalencias_taranto: { clave: 'id', buscar: ['cod_illinois', 'cod_taranto', 'material_05'], orden: 'cod_illinois', asc: true, cols: [
     { k: 'cod_illinois', t: 'Código público Illinois' }, { k: '_cod_interno', t: 'Código interno', soloLectura: true, ancho: 80 },
-    { k: '_descripcion', t: 'Descripción', soloLectura: true, ancho: 260 }, { k: 'cod_taranto', t: 'Código Taranto' }, { k: 'aproximada', t: 'Aproximada', tipo: 'bool', ancho: 30 },
+    { k: '_descripcion', t: 'Descripción', soloLectura: true, ancho: 91 }, { k: 'cod_taranto', t: 'Código Taranto' }, { k: 'aproximada', t: 'Aproximada', tipo: 'bool', ancho: 30 },
     { k: 'origen', t: 'Origen', soloLectura: true, ancho: 80 }, { k: 'columna_origen', t: 'Columna MASTER', soloLectura: true, ancho: 150 },
     { k: 'material_05', t: 'Material 05' }] },
 }
@@ -338,7 +338,7 @@ function Editor({ tabla, onVolver }: { tabla: Tabla; onVolver: () => void }) {
                 return (
                   <tr key={id} className={ch ? 'editada' : ''}>
                     {cfg.cols.map((c) => (
-                      <td key={c.k}>{c.soloLectura ? <span className={'sub' + (f[c.k] === 'manual' ? ' manual' : '')} style={{ display: 'inline-block', minWidth: c.ancho }}>{f[c.k] ?? ''}</span>
+                      <td key={c.k}>{c.soloLectura ? <span className={'sub' + (f[c.k] === 'manual' ? ' manual' : '')} title={String(f[c.k] ?? '')} style={{ display: 'inline-block', minWidth: c.ancho, maxWidth: c.ancho }}>{f[c.k] ?? ''}</span>
                         : c.tipo === 'bool' ? <input type="checkbox" defaultChecked={!!f[c.k]}
                           onChange={(e) => setCambios((x) => ({ ...x, [id]: { ...(x[id] ?? {}), [c.k]: e.target.checked } }))} />
                         : <input type={c.tipo === 'fecha' ? 'date' : 'text'} style={{ width: c.ancho ?? 110 }}
