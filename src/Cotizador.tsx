@@ -209,7 +209,12 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
     filtro === 'sincosto' ? l.existe && l.costo_total == null :
     filtro === 'sinventas' ? l.existe && l.nivel === 'sin ventas' :
     filtro === 'target' ? !!l.target : l.repetido)
-    .filter((l) => !filtroPub.trim() || (l.cod_publico ?? '').toLowerCase().includes(filtroPub.trim().toLowerCase()))
+    .filter((l) => {
+      const terms = filtroPub.toLowerCase().split(/[\s,;]+/).filter(Boolean)
+      if (!terms.length) return true
+      const pub = (l.cod_publico ?? '').toLowerCase()
+      return terms.some((t) => pub.includes(t))
+    })
   const colCliente = cuentaCotizada ? mapaPaises[(cuentaCotizada.pais ?? '').toLowerCase()] : undefined
   const totalFob = lineas.reduce((s, l) => s + (recalcular(l, pct).total ?? 0), 0)
 
@@ -286,7 +291,9 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
                 </tr>
                 <tr>
                   <th>#</th><th>Cant.</th><th>Código</th><th className="th-filtro">Cód. público
-                    <input className="filtro-col" placeholder="Filtrar…" value={filtroPub} onChange={(e) => setFiltroPub(e.target.value)} onClick={(e) => e.stopPropagation()} />
+                    <input className="filtro-col" placeholder="Filtrar…" title="Uno o varios códigos, separados por coma o espacio (también se pueden pegar desde Excel)"
+                      value={filtroPub} onChange={(e) => setFiltroPub(e.target.value)} onClick={(e) => e.stopPropagation()}
+                      onPaste={(e) => { e.preventDefault(); const t = e.clipboardData.getData('text').split(/[\r\n\t]+/).map((x) => x.trim()).filter(Boolean).join(', '); setFiltroPub((f) => (f.trim() ? f.trim().replace(/,$/, '') + ', ' : '') + t) }} />
                     {filtroPub && <button className="limpiar-filtro" title="Quitar filtro" onClick={() => setFiltroPub('')}>×</button>}</th><th>Marca</th><th className="desc">Descripción</th>
                   <th>Costo total</th>
                   <th>FOB U$S</th><th>FOB revisado</th><th className="th-margen">% Margen</th><th>Markup</th><th>Total</th>
