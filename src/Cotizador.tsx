@@ -6,6 +6,14 @@ const LOTE = 400 // códigos por consulta
 type Filtro = 'todos' | 'inexistentes' | 'sincosto' | 'sinventas' | 'repetidos' | 'target'
 const NIVEL: Record<string, string> = { cliente: 'Cliente', pais: 'País', general: 'General', 'sin ventas': 'Sin ventas' }
 
+const CAMPOS_TAR = ['cod_taranto', 'comp_costo', 'comp_general', 'comp_fob', 'comp_markup', 'comp_aproximada', 'comp_chile', 'comp_peru',
+  'comp_paraguay', 'comp_uruguay', 'comp_colombia', 'comp_usa', 'comp_ca', 'comp_venezuela'] as const
+function camposTaranto(l: Linea): Partial<Linea> {
+  const o: any = {}
+  for (const k of CAMPOS_TAR) o[k] = (l as any)[k]
+  return o
+}
+
 export type MetaCot = { id: string; numero: number; version: number; creado: string; creado_por: string | null; modificado: string; modificado_por: string | null }
 
 export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: string | null; onAbierta: () => void; email: string }) {
@@ -20,7 +28,7 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
   const [errorCarga, setErrorCarga] = useState('')
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [filtroPub, setFiltroPub] = useState('')
-  const [menu, setMenu] = useState<{ x: number; y: number; orden: number } | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; orden: number; tipo: 'fob' | 'tar' } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const [mapaPaises, setMapaPaises] = useState<Record<string, PaisComp>>({})
   const [meta, setMeta] = useState<MetaCot | null>(null)
@@ -56,11 +64,11 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
     if (!items.length) { setError('Ingresá al menos un código.'); return }
     const out: Linea[] = []
     // conserva FOB revisado y cantidad ya cargados si se recalcula la misma cuenta
-    const previos = new Map<string, { rev: number | null; mod: number | null; target: boolean }[]>()
+    const previos = new Map<string, { rev: number | null; mod: number | null; target: boolean; tar: Partial<Linea> | null }[]>()
     if (cuentaCotizada?.cod_cliente === cliente.cod_cliente)
       for (const l of lineas) {
         const k = l.codigo.toLowerCase()
-        previos.set(k, [...(previos.get(k) ?? []), { rev: l.fob_rev ?? null, mod: l.fob_mod ?? null, target: !!l.target }])
+        previos.set(k, [...(previos.get(k) ?? []), { rev: l.fob_rev ?? null, mod: l.fob_mod ?? null, target: !!l.target, tar: l.tar_mod ? camposTaranto(l) : null }])
       }
     try {
       for (let i = 0; i < items.length; i += LOTE) {
@@ -71,7 +79,8 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
         for (const l of data as Linea[]) {
           const src = lote[l.orden - 1]
           const prev = previos.get(l.codigo.toLowerCase())?.shift()
-          out.push({ ...l, orden: i + l.orden, cantidad: src?.cantidad ?? null, fob_rev: prev?.rev ?? null, fob_mod: prev?.mod ?? null, target: prev?.target ?? false })
+          const base: Linea = { ...l, orden: i + l.orden, cantidad: src?.cantidad ?? null, fob_rev: prev?.rev ?? null, fob_mod: prev?.mod ?? null, target: prev?.target ?? false }
+          out.push(prev?.tar ? { ...base, ...prev.tar, tar_mod: true, tar_orig: camposTaranto(l) } : base)
         }
       }
       // repetidos entre lotes
@@ -235,6 +244,58 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
     }
   }
 
+  /** Cambio manual del código Taranto: busca ese código en la lista Penta y trae costo y precios. */
+  async function cambiarTaranto(l: Linea, valor: string) {
+    const nuevo = valor.trim()
+    if ((nuevo || null) === (l.cod_taranto === 'Sin E.' ? null : l.cod_taranto)) return
+    let fila: any = null
+    if (nuevo) {
+      const { data } = await supabase.from('competencia_taranto').select('*').ilike('cod_taranto', nuevo.replace(/[%_\\]/g, '\\$&')).order('seq').limit(1)
+      fila = data?.[0] ?? null
+    }
+    const num = (v: any) => (v == null ? 0 : Number(v))
+    const general = num(fila?.precio_general)
+    const delPais = colCliente ? num(fila?.[colCliente]) : 0
+    const valores: Partial<Linea> = {
+      cod_taranto: nuevo || 'Sin E.', comp_costo: num(fila?.costo), comp_general: general,
+      comp_fob: delPais || general, comp_aproximada: false,
+      comp_chile: num(fila?.chile), comp_peru: num(fila?.peru), comp_paraguay: num(fila?.paraguay), comp_uruguay: num(fila?.uruguay),
+      comp_colombia: num(fila?.colombia), comp_usa: num(fila?.usa), comp_ca: num(fila?.ca), comp_venezuela: num(fila?.venezuela),
+    }
+    valores.comp_markup = valores.comp_fob && valores.comp_costo ? valores.comp_fob / valores.comp_costo : 0
+    setLineas((ls) => ls.map((x) => (x.orden !== l.orden ? x : {
+      ...x, ...valores, tar_mod: true, tar_sin_penta: !!nuevo && !fila, tar_orig: x.tar_orig ?? camposTaranto(x),
+    })))
+    setDirty(true)
+  }
+
+  function restaurarTaranto(l: Linea) {
+    if (!l.tar_orig) return
+    setLineas((ls) => ls.map((x) => (x.orden !== l.orden ? x : { ...x, ...x.tar_orig, tar_mod: false, tar_sin_penta: false, tar_orig: undefined })))
+    setCarga((c) => c + 1); setDirty(true)
+  }
+
+  /** Guarda la equivalencia como permanente (manual): la usan todas las cotizaciones y el MASTER no la pisa. */
+  async function guardarEquivalencia(l: Linea) {
+    if (!l.cod_publico) return
+    const tar = l.cod_taranto && l.cod_taranto !== 'Sin E.' ? l.cod_taranto : null
+    if (!confirm(tar ? `¿Guardar ${tar} como equivalencia Taranto permanente de ${l.cod_publico}? La van a usar todas las cotizaciones.`
+                     : `¿Quitar la equivalencia Taranto de ${l.cod_publico} para todas las cotizaciones?`)) return
+    const { data: ex } = await supabase.from('equivalencias_taranto').select('id,seq').ilike('cod_illinois', l.cod_publico).order('seq')
+    const seq = ex?.[0]?.seq ?? 900000 + l.orden
+    if (ex?.length) {
+      const { error } = await supabase.from('equivalencias_taranto').delete().in('id', ex.map((x: any) => x.id))
+      if (error) { setError('No se pudo guardar la equivalencia: ' + error.message); return }
+    }
+    if (tar) {
+      const { error } = await supabase.from('equivalencias_taranto').insert({ seq, cod_illinois: l.cod_publico, cod_taranto: tar, aproximada: false })
+      if (error) { setError('No se pudo guardar la equivalencia: ' + error.message); return }
+    }
+    setLineas((ls) => ls.map((x) => (x.orden !== l.orden ? x : { ...x, tar_mod: false, tar_orig: undefined })))
+    setAviso(''); setError('')
+    alert(tar ? `Equivalencia guardada: ${l.cod_publico} → ${tar}` : `Equivalencia quitada para ${l.cod_publico}`)
+  }
+
   function toggleTarget(orden: number) {
     setLineas((ls) => ls.map((l) => (l.orden === orden ? { ...l, target: !l.target } : l)))
     setDirty(true)
@@ -360,7 +421,7 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
                       <td>{l.marca}</td>
                       <td className="desc" title={l.descripcion ?? ''}>{l.descripcion}</td>
                       <td className="n">{l.existe && c.costoTotal == null ? <span className="badge naranja">Sin costo</span> : fmtUSD(c.costoTotal)}</td>
-                      <td className="n" onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, orden: l.orden }) }}>
+                      <td className="n" onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, orden: l.orden, tipo: 'fob' }) }}>
                         <input className={'fob-rev' + (l.target ? ' target' : l.fob_mod != null ? ' mod' : '')} inputMode="decimal"
                         defaultValue={(l.fob_mod ?? l.fob) ? fmtUSD(l.fob_mod ?? l.fob) : ''}
                         title={(l.target ? 'Target del cliente, a revisar. ' : '') + (l.fob_mod != null ? `Último precio facturado: ${l.fob ? fmtUSD(l.fob) : 'sin ventas'}` : '')}
@@ -378,7 +439,15 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
                       <td>{fmtFecha(l.fecha)}</td>
                       <td className="cli" title={l.cliente_hist ?? ''}>{l.cliente_hist}</td>
                       <td>{l.pais_hist}</td>
-                      <td className={l.comp_aproximada ? 'tar-aprox' : ''} title={l.comp_aproximada ? 'Equivalencia aproximada (TARANTO +CERCANO)' : ''}>{l.cod_taranto}</td>
+                      <td onContextMenu={(e) => { if (!l.existe) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, orden: l.orden, tipo: 'tar' }) }}>
+                        {l.existe ? <input className={'fob-rev cod-tar' + (l.tar_mod ? ' mod' : '') + (l.comp_aproximada && !l.tar_mod ? ' aprox' : '')}
+                          defaultValue={l.cod_taranto && l.cod_taranto !== 'Sin E.' ? l.cod_taranto : ''} placeholder="Sin E."
+                          title={(l.comp_aproximada && !l.tar_mod ? 'Equivalencia aproximada (TARANTO +CERCANO). ' : '') + (l.tar_mod ? `Cambiado a mano (original: ${l.tar_orig?.cod_taranto ?? '—'}). ` : '') + (l.tar_sin_penta ? 'No está en la lista Penta. ' : '') + 'Clic derecho: más opciones'}
+                          onFocus={guardarOriginal}
+                          onBlur={(e) => cambiarTaranto(l, e.target.value)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = e.currentTarget.dataset.orig ?? ''; e.currentTarget.blur() } }} />
+                          : ''}
+                        {l.tar_sin_penta && <span className="badge naranja" title="El código no está en la lista Penta">No en Penta</span>}</td>
                       <td className="n">{l.comp_costo ? fmtUSD(l.comp_costo) : ''}</td>
                       <td className="n">{l.comp_general ? fmtUSD(l.comp_general) : '-'}</td>
                       {PAISES_COMP.map(([k]) => {
@@ -397,13 +466,19 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
             if (!l) return null
             return (
               <div className="menu-ctx" style={{ left: menu.x, top: menu.y }} onClick={(e) => e.stopPropagation()}>
-                <button onClick={() => { toggleTarget(l.orden); setMenu(null) }}>
-                  <span className="muestra-violeta" />{l.target ? 'Quitar target' : 'Marcar como target del cliente'}
-                </button>
+                {menu.tipo === 'fob' ? (
+                  <button onClick={() => { toggleTarget(l.orden); setMenu(null) }}>
+                    <span className="muestra-violeta" />{l.target ? 'Quitar target' : 'Marcar como target del cliente'}
+                  </button>
+                ) : (<>
+                  {l.tar_mod && <button onClick={() => { setMenu(null); guardarEquivalencia(l) }}>💾 Guardar como equivalencia permanente</button>}
+                  {l.tar_mod && <button onClick={() => { setMenu(null); restaurarTaranto(l) }}>↩ Volver a la equivalencia original ({l.tar_orig?.cod_taranto ?? 'Sin E.'})</button>}
+                  {!l.tar_mod && <button disabled>Escribí otro código en la celda para cambiar la equivalencia</button>}
+                </>)}
               </div>
             )
           })()}
-          <p className="nota">Costo total = Costo primo + Indirectos + {(pct * 100).toFixed(1)}% del FOB. Código Taranto en rojo = equivalencia aproximada (+CERCANO). FOB ref. Taranto = precio del país del cliente (en verde) o, si no hay, el general. Margen, markup y total se calculan con el FOB revisado (verde) si lo hay; si no, con el FOB U$S (naranja si fue modificado). Clic derecho sobre FOB U$S para marcarlo como target del cliente (violeta) y que se revise. Precio venta es el último precio
+          <p className="nota">Costo total = Costo primo + Indirectos + {(pct * 100).toFixed(1)}% del FOB. Código Taranto en rojo = equivalencia aproximada (+CERCANO); se puede cambiar escribiendo otro código (queda en naranja y trae los precios de Penta; clic derecho para guardarlo como permanente). FOB ref. Taranto = precio del país del cliente (en verde) o, si no hay, el general. Margen, markup y total se calculan con el FOB revisado (verde) si lo hay; si no, con el FOB U$S (naranja si fue modificado). Clic derecho sobre FOB U$S para marcarlo como target del cliente (violeta) y que se revise. Precio venta es el último precio
             facturado (Factura E) a la cuenta; si no hay, en el país; si no, a cualquier cliente. </p>
         </section>
       )}

@@ -109,7 +109,8 @@ export const limpiarCodTaranto = (c: string | null) => (c && /^\d+-[CF]$/i.test(
 /**
  * Archivo MASTER de equivalencias (solapa "CARGA DATOS"): encabezado de competidor en una fila y "Código ARG" debajo.
  * Regla aprobada: códigos que empiezan con "TC" -> primera columna con dato entre D y L;
- * resto -> primera columna con dato cuyo encabezado diga TARANTO. "+CERCANO" = equivalencia aproximada.
+ * resto -> primera columna con dato cuyo encabezado diga TARANTO.
+ * TC…MG -> solo códigos Taranto terminados en 08 (si no hay, queda sin equivalencia). "+CERCANO" = equivalencia aproximada.
  */
 function leerMaster(wb: ExcelJS.Workbook): { filas: Record<string, any>[]; hoja: string } | null {
   const hojas = [...wb.worksheets].sort((a, b) => (norm(b.name) === 'CARGA DATOS' ? 1 : 0) - (norm(a.name) === 'CARGA DATOS' ? 1 : 0))
@@ -130,11 +131,15 @@ function leerMaster(wb: ExcelJS.Workbook): { filas: Record<string, any>[]; hoja:
         const row = ws.getRow(i)
         const cod = convertir(row.getCell(2).value, 'cod')
         if (!cod) continue
-        const orden = cod.toUpperCase().startsWith('TC') ? colsTC : colsTaranto
+        const esTC = cod.toUpperCase().startsWith('TC')
+        const esMG = esTC && cod.toUpperCase().endsWith('MG') // regla: TC…MG se compara solo con Taranto terminados en 08
+        const orden = esTC ? colsTC : colsTaranto
         let elegido: { col: number; titulo: string } | null = null, tar: string | null = null
         for (const x of orden) {
-          const v = convertir(row.getCell(x.col).value, 'nz')
-          if (v) { elegido = x; tar = limpiarCodTaranto(v); break }
+          const v = limpiarCodTaranto(convertir(row.getCell(x.col).value, 'nz'))
+          if (!v) continue
+          if (esMG && !v.split('-')[0].trim().endsWith('08')) continue
+          elegido = x; tar = v; break
         }
         filas.push({ cod_illinois: cod, cod_taranto: tar, aproximada: !!elegido && elegido.titulo.includes('CERCANO'),
           columna_origen: elegido ? `${letra(elegido.col)} · ${elegido.titulo}` : null })

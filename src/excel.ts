@@ -127,7 +127,8 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
       if (l.repetido) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AMARILLO } }
       else if (!l.existe) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ROSA } }
       if (col === 14) cell.font = { ...cell.font, bold: true }
-      if (col === 22 && l.comp_aproximada) cell.font = { ...cell.font, bold: true, color: { argb: 'FFC00000' } }
+      if (col === 22 && l.tar_mod) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFB45C' } }
+      else if (col === 22 && l.comp_aproximada) cell.font = { ...cell.font, bold: true, color: { argb: 'FFC00000' } }
       if (col === 11 && l.target) { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB4A7D6' } }; cell.font = { ...cell.font, bold: true } }
       else if (col === 11 && l.fob_mod != null) { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFB45C' } }; cell.font = { ...cell.font, bold: true } }
       if (col === 12 && l.fob_rev != null) { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFA9D08E' } }; cell.font = { ...cell.font, bold: true } }
@@ -152,7 +153,7 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
   ws.mergeCells(r + 2, 1, r + 2, nc)
   const nota = ws.getCell(r + 2, 1)
   nota.value = `Costo total = Costo primo + Indirectos + ${(pct * 100).toFixed(1)}% del FOB. ` +
-    'FOB histórico: último precio facturado (cliente → país → general). Verde: precio Taranto del país del cliente. Naranja: FOB U$S modificado a mano. Violeta: target del cliente a revisar. Código Taranto en rojo: equivalencia aproximada. Verde (FOB revisado): prevalece para margen, markup y total. Amarillo: código repetido. Rosa: código inexistente.'
+    'FOB histórico: último precio facturado (cliente → país → general). Verde: precio Taranto del país del cliente. Naranja: FOB U$S modificado a mano. Violeta: target del cliente a revisar. Código Taranto en rojo: equivalencia aproximada; en naranja: cambiado a mano. Verde (FOB revisado): prevalece para margen, markup y total. Amarillo: código repetido. Rosa: código inexistente.'
   nota.font = { name: 'Arial', size: 9, color: { argb: 'FF666666' } }
 
   const buf = await wb.xlsx.writeBuffer()

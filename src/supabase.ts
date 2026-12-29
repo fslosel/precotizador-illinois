@@ -59,6 +59,9 @@ export type Linea = {
   fob_rev?: number | null   // FOB revisado (verde): prevalece sobre todo
   fob_mod?: number | null   // FOB U$S modificado a mano (naranja)
   target?: boolean          // FOB U$S marcado como target del cliente (violeta), para revisar
+  tar_mod?: boolean         // código Taranto cambiado a mano en esta cotización (naranja)
+  tar_sin_penta?: boolean   // el código Taranto cargado a mano no está en la lista Penta
+  tar_orig?: Partial<Linea> // valores Taranto originales, para poder volver atrás
 }
 
 /** Columnas de precio Taranto por país, en el orden de la lista Penta. */

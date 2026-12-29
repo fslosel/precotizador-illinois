@@ -169,3 +169,6 @@ tr.inactivo td { color: #999; }
 td.tar-aprox { color: #C00000 !important; font-weight: bold; }
 .tabla-editor input.aprox { color: #C00000; font-weight: bold; }
 .sub.manual { color: #1d4f99; font-weight: bold; }
+.fob-rev.cod-tar { text-align: left; min-width: 90px; }
+.fob-rev.cod-tar.aprox { color: #C00000; font-weight: bold; }
+.menu-ctx button:disabled { color: #999; cursor: default; background: none; }
