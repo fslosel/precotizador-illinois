@@ -56,6 +56,10 @@ const norm = (s: any) => String(crudo(s) ?? '').normalize('NFD').replace(/[\u030
 export async function leerBase(file: File, tabla: Tabla): Promise<{ filas: Record<string, any>[]; hoja: string }> {
   const wb = new ExcelJS.Workbook()
   await wb.xlsx.load(await file.arrayBuffer())
+  if (tabla === 'equivalencias_taranto') {
+    const m = leerMaster(wb)
+    if (m) return m
+  }
   const { config, solapa } = BASES[tabla]
   const hojas = [...wb.worksheets].sort((a, b) => (norm(b.name) === norm(solapa) ? 1 : 0) - (norm(a.name) === norm(solapa) ? 1 : 0))
   for (const ws of hojas) {
@@ -97,4 +101,46 @@ export async function leerBase(file: File, tabla: Tabla): Promise<{ filas: Recor
     }
   }
   throw new Error(`El archivo no tiene la estructura de la solapa "${solapa}". Revisá que tenga los mismos encabezados que el Excel original.`)
+}
+
+/** Quita el sufijo -C / -F de los códigos Taranto numéricos: "200000-F" -> "200000". */
+export const limpiarCodTaranto = (c: string | null) => (c && /^\d+-[CF]$/i.test(c.trim()) ? c.trim().replace(/-[CF]$/i, '') : c)
+
+/**
+ * Archivo MASTER de equivalencias (solapa "CARGA DATOS"): encabezado de competidor en una fila y "Código ARG" debajo.
+ * Regla aprobada: códigos que empiezan con "TC" -> primera columna con dato entre D y L;
+ * resto -> primera columna con dato cuyo encabezado diga TARANTO. "+CERCANO" = equivalencia aproximada.
+ */
+function leerMaster(wb: ExcelJS.Workbook): { filas: Record<string, any>[]; hoja: string } | null {
+  const hojas = [...wb.worksheets].sort((a, b) => (norm(b.name) === 'CARGA DATOS' ? 1 : 0) - (norm(a.name) === 'CARGA DATOS' ? 1 : 0))
+  for (const ws of hojas) {
+    for (let r = 2; r <= Math.min(ws.rowCount, 30); r++) {
+      if (norm(ws.getRow(r).getCell(2).value) !== 'CODIGO ARG') continue
+      const enc = ws.getRow(r - 1)
+      const colsTaranto: { col: number; titulo: string }[] = []
+      for (let c = 1; c <= Math.max(enc.cellCount, 80); c++) {
+        const t = norm(enc.getCell(c).value)
+        if (t.includes('TARANTO')) colsTaranto.push({ col: c, titulo: t })
+      }
+      if (!colsTaranto.length) continue
+      const colsTC = colsTaranto.filter((x) => x.col >= 4 && x.col <= 12) // D..L
+      const letra = (n: number) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26) } return s }
+      const filas: Record<string, any>[] = []
+      for (let i = r + 1; i <= ws.rowCount; i++) {
+        const row = ws.getRow(i)
+        const cod = convertir(row.getCell(2).value, 'cod')
+        if (!cod) continue
+        const orden = cod.toUpperCase().startsWith('TC') ? colsTC : colsTaranto
+        let elegido: { col: number; titulo: string } | null = null, tar: string | null = null
+        for (const x of orden) {
+          const v = convertir(row.getCell(x.col).value, 'nz')
+          if (v) { elegido = x; tar = limpiarCodTaranto(v); break }
+        }
+        filas.push({ cod_illinois: cod, cod_taranto: tar, aproximada: !!elegido && elegido.titulo.includes('CERCANO'),
+          columna_origen: elegido ? `${letra(elegido.col)} · ${elegido.titulo}` : null })
+      }
+      return { filas, hoja: ws.name }
+    }
+  }
+  return null
 }

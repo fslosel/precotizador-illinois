@@ -53,6 +53,7 @@ export type Linea = {
   comp_usa: number
   comp_ca: number
   comp_venezuela: number
+  comp_aproximada?: boolean
   // agregados en el navegador
   cantidad?: number | null
   fob_rev?: number | null   // FOB revisado (verde): prevalece sobre todo

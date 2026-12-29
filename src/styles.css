@@ -166,3 +166,6 @@ tr.inactivo td { color: #999; }
 .barra .tabs button.activo { color: #fff; border-bottom-color: #D32F2F; font-weight: 700; }
 .barra .usuario { color: #aaa; }
 .barra .usuario .btn-link { color: #ff6b6b; font-weight: bold; }
+td.tar-aprox { color: #C00000 !important; font-weight: bold; }
+.tabla-editor input.aprox { color: #C00000; font-weight: bold; }
+.sub.manual { color: #1d4f99; font-weight: bold; }

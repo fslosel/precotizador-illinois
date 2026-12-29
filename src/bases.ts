@@ -43,7 +43,8 @@ export const BASES: Record<Tabla, { titulo: string; solapa: string; descripcion:
       [22, 'uruguay', 'num'], [23, 'colombia', 'num'], [24, 'usa', 'num'], [25, 'ca', 'num'], [26, 'venezuela', 'num']] },
   },
   equivalencias_taranto: {
-    titulo: 'Equivalencias Taranto', solapa: 'CROSS TRN', descripcion: 'Código Illinois (público) → código Taranto.',
+    titulo: 'Equivalencias Taranto', solapa: 'CARGA DATOS',
+    descripcion: 'Desde el archivo MASTER. Agrega y actualiza: no borra códigos y respeta las correcciones manuales. Rojo = equivalencia aproximada (+CERCANO).',
     config: { modo: 'posicion', marca: [4, 'CODIGO'], campos: [
       [1, 'linea', 'txt'], [2, 'linea_producto', 'txt'], [4, 'cod_illinois', 'cod'], [6, 'cod_taranto', 'nz'], [7, 'material_05', 'nz']] },
   },

@@ -378,7 +378,7 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
                       <td>{fmtFecha(l.fecha)}</td>
                       <td className="cli" title={l.cliente_hist ?? ''}>{l.cliente_hist}</td>
                       <td>{l.pais_hist}</td>
-                      <td>{l.cod_taranto}</td>
+                      <td className={l.comp_aproximada ? 'tar-aprox' : ''} title={l.comp_aproximada ? 'Equivalencia aproximada (TARANTO +CERCANO)' : ''}>{l.cod_taranto}</td>
                       <td className="n">{l.comp_costo ? fmtUSD(l.comp_costo) : ''}</td>
                       <td className="n">{l.comp_general ? fmtUSD(l.comp_general) : '-'}</td>
                       {PAISES_COMP.map(([k]) => {
@@ -403,7 +403,7 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
               </div>
             )
           })()}
-          <p className="nota">Costo total = Costo primo + Indirectos + {(pct * 100).toFixed(1)}% del FOB. FOB ref. Taranto = precio del país del cliente (en verde) o, si no hay, el general. Margen, markup y total se calculan con el FOB revisado (verde) si lo hay; si no, con el FOB U$S (naranja si fue modificado). Clic derecho sobre FOB U$S para marcarlo como target del cliente (violeta) y que se revise. Precio venta es el último precio
+          <p className="nota">Costo total = Costo primo + Indirectos + {(pct * 100).toFixed(1)}% del FOB. Código Taranto en rojo = equivalencia aproximada (+CERCANO). FOB ref. Taranto = precio del país del cliente (en verde) o, si no hay, el general. Margen, markup y total se calculan con el FOB revisado (verde) si lo hay; si no, con el FOB U$S (naranja si fue modificado). Clic derecho sobre FOB U$S para marcarlo como target del cliente (violeta) y que se revise. Precio venta es el último precio
             facturado (Factura E) a la cuenta; si no hay, en el país; si no, a cualquier cliente. </p>
         </section>
       )}

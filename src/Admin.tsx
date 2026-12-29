@@ -49,7 +49,7 @@ export default function Admin({ email }: { email: string }) {
               <p className="sub">{e?.ultima?.aplicado ? <>Última actualización: {fmtFechaHora(e.ultima.aplicado)} · {e.ultima.creado_por}</> : ' '}</p>
               <div className="acciones">
                 <button className="btn-sec" onClick={() => setEditando(t)}>Ver / editar</button>
-                <button className="btn" onClick={() => setImportando(t)}>{t === 'ventas' ? 'Agregar ventas desde Excel' : 'Actualizar desde Excel'}</button>
+                <button className="btn" onClick={() => setImportando(t)}>{t === 'ventas' ? 'Agregar ventas desde Excel' : t === 'equivalencias_taranto' ? 'Actualizar desde MASTER' : 'Actualizar desde Excel'}</button>
               </div>
             </div>
           )
@@ -118,6 +118,8 @@ function Importar({ tabla, onFin }: { tabla: Tabla; onFin: () => void }) {
           <p>Subí un Excel (.xlsx) con la <b>misma estructura que la solapa "{b.solapa}"</b> del archivo original (mismos encabezados).
             {tabla === 'ventas'
               ? ' Se agregan solo las ventas que no estén ya cargadas; las existentes no se tocan.'
+              : tabla === 'equivalencias_taranto'
+              ? ' Se usa el archivo MASTER (solapa "CARGA DATOS"). Se agregan y actualizan los códigos que trae el archivo; los que no vienen se conservan, y las correcciones manuales no se pisan.'
               : ' El listado reemplaza al actual completo: lo que no venga en el archivo se da de baja.'}</p>
           <p>Antes de guardar vas a ver un resumen de los cambios para confirmar.</p>
           <input type="file" accept=".xlsx" onChange={(e) => procesar(e.target.files?.[0])} />
@@ -127,7 +129,20 @@ function Importar({ tabla, onFin }: { tabla: Tabla; onFin: () => void }) {
         {(paso === 'procesando' || paso === 'aplicando') && <p className="procesando">{paso === 'aplicando' ? 'Aplicando cambios…' : msg}</p>}
         {paso === 'revisar' && prev && <>
           <p className="sub">Archivo: {archivo}</p>
-          {prev.tipo === 'agregar' ? (
+          {prev.tipo === 'combinar' ? (
+            <div className="kpis">
+              <Kpi t="Equivalencias actuales" v={n(prev.actuales)} />
+              <Kpi t="Códigos en el archivo" v={n(prev.filas_archivo)} />
+              <Kpi t="Nuevas" v={n(prev.nuevos)} fuerte />
+              <Kpi t="Con cambios" v={n(prev.cambios)} fuerte />
+              <Kpi t="Sin cambios" v={n(prev.iguales)} />
+              <Kpi t="Aproximadas (+CERCANO, en rojo)" v={n(prev.aproximadas)} alerta={prev.aproximadas > 0} />
+              <Kpi t="Correcciones manuales que se respetan" v={n(prev.protegidos)} />
+              <Kpi t="Sin equivalencia en el archivo (se conserva la actual)" v={n(prev.sin_equiv_conserva)} alerta={prev.sin_equiv_conserva > 0} />
+              <Kpi t="No vienen en el archivo (se conservan)" v={n(prev.no_en_archivo)} />
+              {prev.duplicados > 0 && <Kpi t="Repetidos en el archivo (se toma el primero)" v={n(prev.duplicados)} alerta />}
+            </div>
+          ) : prev.tipo === 'agregar' ? (
             <div className="kpis">
               <Kpi t="Filas en el archivo" v={n(prev.filas_archivo)} />
               <Kpi t="Ventas nuevas a agregar" v={n(prev.nuevas)} fuerte />
@@ -149,11 +164,15 @@ function Importar({ tabla, onFin }: { tabla: Tabla; onFin: () => void }) {
           {prev.tipo === 'reemplazar' && prev.actuales > 100 && prev.filas_archivo < prev.actuales * 0.5 &&
             <p className="err">Atención: el archivo tiene menos de la mitad de los registros actuales. Si es un listado parcial, cancelá: se darían de baja {n(prev.bajas)} registros.</p>}
           {prev.muestra_cambios?.length > 0 && <Cambios filas={prev.muestra_cambios} />}
+          {prev.protegidos_lista?.length > 0 && <ListaSimple titulo="Correcciones manuales que se respetan (el archivo trae otra equivalencia)"
+            cols={['Código', 'Manual (se mantiene)', 'Archivo']} filas={prev.protegidos_lista.map((x: any) => [x.cod, x.manual, x.archivo])} />}
+          {prev.sin_equiv_lista?.length > 0 && <ListaSimple titulo="En el archivo sin equivalencia Taranto, pero hoy tienen una (se conserva la actual)"
+            cols={['Código', 'Equivalencia actual', 'Origen']} filas={prev.sin_equiv_lista.map((x: any) => [x.cod, x.actual, x.origen])} />}
           {prev.muestra_bajas?.length > 0 && <p className="sub">Ejemplos de bajas: {prev.muestra_bajas.join(', ')}{prev.bajas > 25 ? '…' : ''}</p>}
           {error && <p className="err">{error}</p>}
           <div className="acciones">
             <button className="btn-sec" onClick={cancelar}>Cancelar</button>
-            <button className="btn" onClick={aplicar} disabled={prev.tipo === 'agregar' ? !prev.nuevas : !(prev.nuevos || prev.cambios || prev.bajas)}>
+            <button className="btn" onClick={aplicar} disabled={prev.tipo === 'agregar' ? !prev.nuevas : prev.tipo === 'combinar' ? !(prev.nuevos || prev.cambios) : !(prev.nuevos || prev.cambios || prev.bajas)}>
               Confirmar actualización
             </button>
           </div>
@@ -164,6 +183,18 @@ function Importar({ tabla, onFin }: { tabla: Tabla; onFin: () => void }) {
         </>}
       </section>
     </main>
+  )
+}
+
+function ListaSimple({ titulo, cols, filas }: { titulo: string; cols: string[]; filas: any[][] }) {
+  return (
+    <div style={{ margin: '10px 0' }}>
+      <p className="sub"><b>{titulo}</b> · {filas.length}</p>
+      <div className="tabla-wrap" style={{ maxHeight: 220 }}>
+        <table><thead><tr>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+          <tbody>{filas.map((f, i) => <tr key={i}>{f.map((v, j) => <td key={j} className={j === 0 ? 'cod' : ''}>{v ?? '—'}</td>)}</tr>)}</tbody></table>
+      </div>
+    </div>
   )
 }
 
@@ -191,7 +222,7 @@ function Cambios({ filas }: { filas: any[] }) {
 
 /* ---------------- Edición manual ---------------- */
 
-type ColDef = { k: string; t: string; tipo?: 'num' | 'fecha'; ancho?: number }
+type ColDef = { k: string; t: string; tipo?: 'num' | 'fecha' | 'bool'; ancho?: number; soloLectura?: boolean }
 const EDITOR: Record<Tabla, { clave: string; buscar: string[]; orden: string; asc: boolean; cols: ColDef[] }> = {
   productos: { clave: 'cod_interno', buscar: ['cod_interno', 'cod_publico', 'descripcion', 'marca'], orden: 'cod_interno', asc: true, cols: [
     { k: 'cod_interno', t: 'Código interno' }, { k: 'cod_publico', t: 'Código público' }, { k: 'marca', t: 'Marca' },
@@ -210,7 +241,9 @@ const EDITOR: Record<Tabla, { clave: string; buscar: string[]; orden: string; as
     { k: 'chile', t: 'Chile', tipo: 'num' }, { k: 'peru', t: 'Perú', tipo: 'num' }, { k: 'paraguay', t: 'Paraguay', tipo: 'num' }, { k: 'uruguay', t: 'Uruguay', tipo: 'num' },
     { k: 'colombia', t: 'Colombia', tipo: 'num' }, { k: 'usa', t: 'USA', tipo: 'num' }, { k: 'ca', t: 'Centroam.', tipo: 'num' }, { k: 'venezuela', t: 'Venezuela', tipo: 'num' }] },
   equivalencias_taranto: { clave: 'id', buscar: ['cod_illinois', 'cod_taranto', 'material_05'], orden: 'cod_illinois', asc: true, cols: [
-    { k: 'cod_illinois', t: 'Código Illinois' }, { k: 'cod_taranto', t: 'Código Taranto' }, { k: 'material_05', t: 'Material 05' }, { k: 'linea', t: 'Línea' }, { k: 'linea_producto', t: 'Línea producto' }] },
+    { k: 'cod_illinois', t: 'Código Illinois' }, { k: 'cod_taranto', t: 'Código Taranto' }, { k: 'aproximada', t: 'Aproximada', tipo: 'bool', ancho: 30 },
+    { k: 'origen', t: 'Origen', soloLectura: true, ancho: 80 }, { k: 'columna_origen', t: 'Columna MASTER', soloLectura: true, ancho: 150 },
+    { k: 'material_05', t: 'Material 05' }] },
 }
 
 function Editor({ tabla, onVolver }: { tabla: Tabla; onVolver: () => void }) {
@@ -272,7 +305,8 @@ function Editor({ tabla, onVolver }: { tabla: Tabla; onVolver: () => void }) {
           <button className="btn-sec" onClick={buscar}>Buscar</button>
           <button className="btn" onClick={() => setNueva({})} style={{ marginLeft: 'auto' }}>+ Agregar registro</button>
         </div>
-        <p className="sub">Se muestran hasta 100 registros; usá la búsqueda para encontrar uno puntual. Editá la celda y tocá Guardar en la fila.</p>
+        <p className="sub">Se muestran hasta 100 registros; usá la búsqueda para encontrar uno puntual. Editá la celda y tocá Guardar en la fila.
+          {tabla === 'equivalencias_taranto' && ' Lo que corregís o agregás acá queda como "manual" y el archivo MASTER no lo pisa.'}</p>
         {msg && <p className="ok">{msg}</p>}
         {error && <p className="err">{error}</p>}
         <div className="tabla-wrap">
@@ -280,8 +314,10 @@ function Editor({ tabla, onVolver }: { tabla: Tabla; onVolver: () => void }) {
             <thead><tr>{cfg.cols.map((c) => <th key={c.k}>{c.t}</th>)}<th></th></tr></thead>
             <tbody>
               {nueva && <tr className="fila-nueva">
-                {cfg.cols.map((c) => <td key={c.k}><input type={c.tipo === 'fecha' ? 'date' : 'text'} style={{ width: c.ancho ?? 110 }}
-                  onChange={(e) => setNueva({ ...nueva, [c.k]: conv(c, e.target.value) })} /></td>)}
+                {cfg.cols.map((c) => <td key={c.k}>{c.soloLectura ? <span className="sub">{c.k === 'origen' ? 'manual' : ''}</span>
+                  : c.tipo === 'bool' ? <input type="checkbox" onChange={(e) => setNueva({ ...nueva, [c.k]: e.target.checked })} />
+                  : <input type={c.tipo === 'fecha' ? 'date' : 'text'} style={{ width: c.ancho ?? 110 }}
+                  onChange={(e) => setNueva({ ...nueva, [c.k]: conv(c, e.target.value) })} />}</td>)}
                 <td><button className="btn" onClick={agregar}>Agregar</button> <button className="btn-link" onClick={() => setNueva(null)}>Cancelar</button></td>
               </tr>}
               {filas.map((f) => {
@@ -289,9 +325,12 @@ function Editor({ tabla, onVolver }: { tabla: Tabla; onVolver: () => void }) {
                 return (
                   <tr key={id} className={ch ? 'editada' : ''}>
                     {cfg.cols.map((c) => (
-                      <td key={c.k}><input type={c.tipo === 'fecha' ? 'date' : 'text'} style={{ width: c.ancho ?? 110 }}
-                        className={c.tipo === 'num' ? 'num' : ''} defaultValue={f[c.k] ?? ''}
-                        onChange={(e) => setCambios((x) => ({ ...x, [id]: { ...(x[id] ?? {}), [c.k]: conv(c, e.target.value) } }))} /></td>
+                      <td key={c.k}>{c.soloLectura ? <span className={'sub' + (f[c.k] === 'manual' ? ' manual' : '')} style={{ display: 'inline-block', minWidth: c.ancho }}>{f[c.k] ?? ''}</span>
+                        : c.tipo === 'bool' ? <input type="checkbox" defaultChecked={!!f[c.k]}
+                          onChange={(e) => setCambios((x) => ({ ...x, [id]: { ...(x[id] ?? {}), [c.k]: e.target.checked } }))} />
+                        : <input type={c.tipo === 'fecha' ? 'date' : 'text'} style={{ width: c.ancho ?? 110 }}
+                        className={(c.tipo === 'num' ? 'num' : '') + (c.k === 'cod_taranto' && f.aproximada ? ' aprox' : '')} defaultValue={f[c.k] ?? ''}
+                        onChange={(e) => setCambios((x) => ({ ...x, [id]: { ...(x[id] ?? {}), [c.k]: conv(c, e.target.value) } }))} />}</td>
                     ))}
                     <td className="acciones-fila">
                       <button className="btn" disabled={!ch} onClick={() => guardarFila(f)}>Guardar</button>
