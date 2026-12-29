@@ -40,7 +40,7 @@ export default function App() {
     <div className="app">
       <header className="barra">
         <img src={LOGO} alt="Juntas Illinois" className="logo" />
-        <h1>Pre Cotizador de Exportación</h1>
+        <h1>PRE COTIZADOR DE EXPORTACIÓN</h1>
         <nav className="tabs">
           <button className={vista === 'cotizar' ? 'activo' : ''} onClick={() => setVista('cotizar')}>Cotizar</button>
           <button className={vista === 'guardadas' ? 'activo' : ''} onClick={() => setVista('guardadas')}>Cotizaciones guardadas</button>

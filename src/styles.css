@@ -155,3 +155,14 @@ td.margen { font-weight: bold; }
 tr.inactivo td { color: #999; }
 .badge.admin { background: #1d4f99; color: #fff; }
 .aviso-enlace { background: #fff4e5; border: 1px solid #f0b46a; color: #7a4100; padding: 10px 12px; border-radius: 6px; font-size: 13px; line-height: 1.4; }
+
+/* Encabezado estilo "Gestión de Ventas": negro, Barlow Condensed, línea roja */
+.barra { background: #1a1a1a; border-bottom: 3px solid #D32F2F; height: 56px; padding: 0 28px; gap: 24px; }
+.barra .logo { height: 32px; }
+.barra h1 { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 22px; font-weight: 700; color: #fff; letter-spacing: 1px; text-transform: uppercase; }
+.barra .tabs button { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 16px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase;
+  color: #bdbdbd; border-bottom-width: 3px; padding: 16px 12px 13px; }
+.barra .tabs button:hover { color: #fff; }
+.barra .tabs button.activo { color: #fff; border-bottom-color: #D32F2F; font-weight: 700; }
+.barra .usuario { color: #aaa; }
+.barra .usuario .btn-link { color: #ff6b6b; font-weight: bold; }
