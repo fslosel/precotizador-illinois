@@ -143,3 +143,8 @@ td.margen { font-weight: bold; }
 .th-filtro { white-space: nowrap; }
 .filtro-col { display: block; width: 110px; margin: 3px auto 0; padding: 2px 6px; font-size: 11px; border: 0; border-radius: 3px; }
 .limpiar-filtro { background: none; border: 0; color: #fff; font-size: 14px; padding: 0 0 0 4px; }
+
+.menu-ctx { position: fixed; z-index: 50; background: #fff; border: 1px solid #ccc; border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,.15); padding: 4px; }
+.menu-ctx button { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 7px 12px; font-size: 13px; width: 100%; text-align: left; border-radius: 4px; white-space: nowrap; }
+.menu-ctx button:hover { background: #EAE4F5; }
+.muestra-violeta { width: 14px; height: 14px; border-radius: 3px; background: #B4A7D6; border: 1px solid #674EA7; display: inline-block; }

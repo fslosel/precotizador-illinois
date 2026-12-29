@@ -20,6 +20,7 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
   const [errorCarga, setErrorCarga] = useState('')
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [filtroPub, setFiltroPub] = useState('')
+  const [menu, setMenu] = useState<{ x: number; y: number; orden: number } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const [mapaPaises, setMapaPaises] = useState<Record<string, PaisComp>>({})
   const [meta, setMeta] = useState<MetaCot | null>(null)
@@ -191,6 +192,14 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
     return val
   }
 
+  useEffect(() => {
+    if (!menu) return
+    const cerrar = () => setMenu(null)
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(null) }
+    window.addEventListener('click', cerrar); window.addEventListener('scroll', cerrar, true); window.addEventListener('keydown', tecla)
+    return () => { window.removeEventListener('click', cerrar); window.removeEventListener('scroll', cerrar, true); window.removeEventListener('keydown', tecla) }
+  }, [menu])
+
   function toggleTarget(orden: number) {
     setLineas((ls) => ls.map((l) => (l.orden === orden ? { ...l, target: !l.target } : l)))
     setDirty(true)
@@ -316,13 +325,12 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
                       <td>{l.marca}</td>
                       <td className="desc" title={l.descripcion ?? ''}>{l.descripcion}</td>
                       <td className="n">{l.existe && c.costoTotal == null ? <span className="badge naranja">Sin costo</span> : fmtUSD(c.costoTotal)}</td>
-                      <td className="n"><div className="celda-fob"><input className={'fob-rev' + (l.target ? ' target' : l.fob_mod != null ? ' mod' : '')} inputMode="decimal"
+                      <td className="n" onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, orden: l.orden }) }}>
+                        <input className={'fob-rev' + (l.target ? ' target' : l.fob_mod != null ? ' mod' : '')} inputMode="decimal"
                         defaultValue={(l.fob_mod ?? l.fob) ? fmtUSD(l.fob_mod ?? l.fob) : ''}
                         title={(l.target ? 'Target del cliente, a revisar. ' : '') + (l.fob_mod != null ? `Último precio facturado: ${l.fob ? fmtUSD(l.fob) : 'sin ventas'}` : '')}
                         onBlur={(e) => { const n = setFobMod(l, e.target.value); const v = n ?? l.fob; e.target.value = v ? fmtUSD(v) : '' }}
-                        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
-                        <button className={'btn-target' + (l.target ? ' activo' : '')} title={l.target ? 'Quitar marca de target' : 'Marcar como target del cliente (violeta)'}
-                          onClick={() => toggleTarget(l.orden)}>T</button></div></td>
+                        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></td>
                       <td className="n"><input className={'fob-rev' + (l.fob_rev != null ? ' rev' : '')} inputMode="decimal"
                         defaultValue={l.fob_rev != null ? fmtUSD(l.fob_rev) : ''}
                         onBlur={(e) => { const n = setFobRev(l.orden, e.target.value); e.target.value = n != null ? fmtUSD(n) : '' }}
@@ -349,7 +357,18 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
               </tbody>
             </table>
           </div>
-          <p className="nota">Costo total = Costo primo + Indirectos + {(pct * 100).toFixed(1)}% del FOB. FOB ref. Taranto = precio del país del cliente (en verde) o, si no hay, el general. Margen, markup y total se calculan con el FOB revisado (verde) si lo hay; si no, con el FOB U$S (naranja si fue modificado). T marca el FOB U$S como target del cliente (violeta) para que se revise. Precio venta es el último precio
+          {menu && (() => {
+            const l = lineas.find((x) => x.orden === menu.orden)
+            if (!l) return null
+            return (
+              <div className="menu-ctx" style={{ left: menu.x, top: menu.y }} onClick={(e) => e.stopPropagation()}>
+                <button onClick={() => { toggleTarget(l.orden); setMenu(null) }}>
+                  <span className="muestra-violeta" />{l.target ? 'Quitar target' : 'Marcar como target del cliente'}
+                </button>
+              </div>
+            )
+          })()}
+          <p className="nota">Costo total = Costo primo + Indirectos + {(pct * 100).toFixed(1)}% del FOB. FOB ref. Taranto = precio del país del cliente (en verde) o, si no hay, el general. Margen, markup y total se calculan con el FOB revisado (verde) si lo hay; si no, con el FOB U$S (naranja si fue modificado). Clic derecho sobre FOB U$S para marcarlo como target del cliente (violeta) y que se revise. Precio venta es el último precio
             facturado (Factura E) a la cuenta; si no hay, en el país; si no, a cualquier cliente. </p>
         </section>
       )}
