@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from './supabase'
+import { supabase, veniaDeEnlace } from './supabase'
 import Cotizador from './Cotizador'
 import Guardadas from './Guardadas'
 import Admin from './Admin'
@@ -85,8 +85,16 @@ function Login() {
       <form className="tarjeta" onSubmit={enviar}>
         <img src={LOGO} alt="Juntas Illinois" className="logo-login" />
         <h2>Pre Cotizador de Exportación</h2>
+        {veniaDeEnlace && estado === 'inicio' && (
+          <div className="aviso-enlace">
+            <b>No se pudo completar el ingreso con ese enlace.</b> Por seguridad, el enlace solo funciona en el mismo navegador
+            donde lo pediste, una sola vez y dentro de los 5 minutos. Si estás en el celular, el correo puede haberlo abierto en su
+            propio navegador: pedí un enlace nuevo acá y, en el email, <b>mantené apretado el enlace → "Abrir en Safari"</b>
+            (o copialo y pegalo en esta misma ventana).
+          </div>
+        )}
         {estado === 'enviado' ? (
-          <p className="ok">Te enviamos un enlace a <b>{email}</b>. Abrilo <b>en este mismo navegador</b> y dentro de los próximos 5 minutos. Por seguridad, el enlace no funciona en otro equipo ni si se reenvía.</p>
+          <p className="ok">Te enviamos un enlace a <b>{email}</b>. Abrilo <b>en este mismo navegador</b> y dentro de los próximos 5 minutos. En el celular, si el correo lo abre en otra ventana, mantené apretado el enlace y elegí "Abrir en Safari" (o copialo y pegalo acá).</p>
         ) : (
           <>
             <label>Email corporativo</label>

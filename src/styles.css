@@ -154,3 +154,4 @@ td.margen { font-weight: bold; }
 .form-invitar input { padding: 8px 10px; border: 1px solid var(--gris-2); border-radius: 6px; min-width: 240px; }
 tr.inactivo td { color: #999; }
 .badge.admin { background: #1d4f99; color: #fff; }
+.aviso-enlace { background: #fff4e5; border: 1px solid #f0b46a; color: #7a4100; padding: 10px 12px; border-radius: 6px; font-size: 13px; line-height: 1.4; }
