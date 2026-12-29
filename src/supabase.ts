@@ -49,6 +49,7 @@ export type Linea = {
   cantidad?: number | null
   fob_rev?: number | null   // FOB revisado (verde): prevalece sobre todo
   fob_mod?: number | null   // FOB U$S modificado a mano (naranja)
+  target?: boolean          // FOB U$S marcado como target del cliente (violeta), para revisar
 }
 
 /** Columnas de precio Taranto por país, en el orden de la lista Penta. */

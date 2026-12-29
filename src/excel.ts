@@ -104,6 +104,7 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
       l.existe && l.costo_total == null && 'Sin costo',
       l.nivel === 'sin ventas' && l.existe && 'Sin ventas previas',
       l.repetido && 'Código repetido',
+      l.target && 'Target del cliente: revisar',
     ].filter(Boolean).join(' · ')
     const fila = ws.getRow(r)
     fila.values = [
@@ -126,7 +127,8 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
       if (l.repetido) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AMARILLO } }
       else if (!l.existe) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ROSA } }
       if (col === 14) cell.font = { ...cell.font, bold: true }
-      if (col === 11 && l.fob_mod != null) { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFB45C' } }; cell.font = { ...cell.font, bold: true } }
+      if (col === 11 && l.target) { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB4A7D6' } }; cell.font = { ...cell.font, bold: true } }
+      else if (col === 11 && l.fob_mod != null) { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFB45C' } }; cell.font = { ...cell.font, bold: true } }
       if (col === 12 && l.fob_rev != null) { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFA9D08E' } }; cell.font = { ...cell.font, bold: true } }
       if (col === colPaisCliente && cell.value !== '-' && cell.value != null) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: VERDE } }
@@ -135,6 +137,7 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
     })
     r++
   }
+  ws.autoFilter = { from: { row: 7, column: 1 }, to: { row: r - 1, column: nc } }
   const tr = ws.getRow(r)
   tr.getCell(15).value = 'TOTAL'
   tr.getCell(16).value = totalFob || null
@@ -148,7 +151,7 @@ export async function exportarExcel(lineas: Linea[], pct: number, cuenta: string
   ws.mergeCells(r + 2, 1, r + 2, nc)
   const nota = ws.getCell(r + 2, 1)
   nota.value = `Costo total = Costo primo + Indirectos + ${(pct * 100).toFixed(1)}% del FOB. ` +
-    'FOB histórico: último precio facturado (cliente → país → general). Verde: precio Taranto del país del cliente. Naranja: FOB U$S modificado a mano. Verde (FOB revisado): prevalece para margen, markup y total. Amarillo: código repetido. Rosa: código inexistente.'
+    'FOB histórico: último precio facturado (cliente → país → general). Verde: precio Taranto del país del cliente. Naranja: FOB U$S modificado a mano. Violeta: target del cliente a revisar. Verde (FOB revisado): prevalece para margen, markup y total. Amarillo: código repetido. Rosa: código inexistente.'
   nota.font = { name: 'Arial', size: 9, color: { argb: 'FF666666' } }
 
   const buf = await wb.xlsx.writeBuffer()

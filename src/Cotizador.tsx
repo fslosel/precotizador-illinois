@@ -3,7 +3,7 @@ import { supabase, PAISES_COMP, type Cliente, type Linea, type PaisComp } from '
 import { fmtFecha, fmtFechaHora, fmtPct, fmtUSD, parsearImporte, parsearPegado, recalcular } from './calc'
 
 const LOTE = 400 // códigos por consulta
-type Filtro = 'todos' | 'inexistentes' | 'sincosto' | 'sinventas' | 'repetidos'
+type Filtro = 'todos' | 'inexistentes' | 'sincosto' | 'sinventas' | 'repetidos' | 'target'
 const NIVEL: Record<string, string> = { cliente: 'Cliente', pais: 'País', general: 'General', 'sin ventas': 'Sin ventas' }
 
 export type MetaCot = { id: string; numero: number; version: number; creado: string; creado_por: string | null; modificado: string; modificado_por: string | null }
@@ -19,6 +19,7 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
   const [error, setError] = useState('')
   const [errorCarga, setErrorCarga] = useState('')
   const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [filtroPub, setFiltroPub] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const [mapaPaises, setMapaPaises] = useState<Record<string, PaisComp>>({})
   const [meta, setMeta] = useState<MetaCot | null>(null)
@@ -54,11 +55,11 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
     if (!items.length) { setError('Ingresá al menos un código.'); return }
     const out: Linea[] = []
     // conserva FOB revisado y cantidad ya cargados si se recalcula la misma cuenta
-    const previos = new Map<string, { rev: number | null; mod: number | null }[]>()
+    const previos = new Map<string, { rev: number | null; mod: number | null; target: boolean }[]>()
     if (cuentaCotizada?.cod_cliente === cliente.cod_cliente)
       for (const l of lineas) {
         const k = l.codigo.toLowerCase()
-        previos.set(k, [...(previos.get(k) ?? []), { rev: l.fob_rev ?? null, mod: l.fob_mod ?? null }])
+        previos.set(k, [...(previos.get(k) ?? []), { rev: l.fob_rev ?? null, mod: l.fob_mod ?? null, target: !!l.target }])
       }
     try {
       for (let i = 0; i < items.length; i += LOTE) {
@@ -69,7 +70,7 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
         for (const l of data as Linea[]) {
           const src = lote[l.orden - 1]
           const prev = previos.get(l.codigo.toLowerCase())?.shift()
-          out.push({ ...l, orden: i + l.orden, cantidad: src?.cantidad ?? null, fob_rev: prev?.rev ?? null, fob_mod: prev?.mod ?? null })
+          out.push({ ...l, orden: i + l.orden, cantidad: src?.cantidad ?? null, fob_rev: prev?.rev ?? null, fob_mod: prev?.mod ?? null, target: prev?.target ?? false })
         }
       }
       // repetidos entre lotes
@@ -190,17 +191,25 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
     return val
   }
 
+  function toggleTarget(orden: number) {
+    setLineas((ls) => ls.map((l) => (l.orden === orden ? { ...l, target: !l.target } : l)))
+    setDirty(true)
+  }
+
   const cuenta = {
     inexistentes: lineas.filter((l) => !l.existe).length,
     sincosto: lineas.filter((l) => l.existe && l.costo_total == null).length,
     sinventas: lineas.filter((l) => l.existe && l.nivel === 'sin ventas').length,
     repetidos: lineas.filter((l) => l.repetido).length,
+    target: lineas.filter((l) => l.target).length,
   }
   const visibles = lineas.filter((l) =>
     filtro === 'todos' ? true :
     filtro === 'inexistentes' ? !l.existe :
     filtro === 'sincosto' ? l.existe && l.costo_total == null :
-    filtro === 'sinventas' ? l.existe && l.nivel === 'sin ventas' : l.repetido)
+    filtro === 'sinventas' ? l.existe && l.nivel === 'sin ventas' :
+    filtro === 'target' ? !!l.target : l.repetido)
+    .filter((l) => !filtroPub.trim() || (l.cod_publico ?? '').toLowerCase().includes(filtroPub.trim().toLowerCase()))
   const colCliente = cuentaCotizada ? mapaPaises[(cuentaCotizada.pais ?? '').toLowerCase()] : undefined
   const totalFob = lineas.reduce((s, l) => s + (recalcular(l, pct).total ?? 0), 0)
 
@@ -260,6 +269,7 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
               <Chip tipo="naranja" activo={filtro === 'sincosto'} n={cuenta.sincosto} onClick={() => setFiltro('sincosto')}>Sin costo</Chip>
               <Chip tipo="gris" activo={filtro === 'sinventas'} n={cuenta.sinventas} onClick={() => setFiltro('sinventas')}>Sin ventas</Chip>
               <Chip tipo="amarillo" activo={filtro === 'repetidos'} n={cuenta.repetidos} onClick={() => setFiltro('repetidos')}>Repetidos</Chip>
+              <Chip tipo="violeta" activo={filtro === 'target'} n={cuenta.target} onClick={() => setFiltro('target')}>Target a revisar</Chip>
               {totalFob > 0 && <span className="total">Total FOB: U$S {fmtUSD(totalFob)}</span>}
               <button className="btn" onClick={async () => { const { exportarExcel } = await import('./excel'); await exportarExcel(lineas, pct, cuentaCotizada.cod_cliente, cuentaCotizada.nombre ?? '', cuentaCotizada.pais ?? '', colCliente) }}>Exportar a Excel</button>
             </div>
@@ -275,7 +285,9 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
                   <th colSpan={4 + PAISES_COMP.length}>Competencia Taranto (U$S)</th>
                 </tr>
                 <tr>
-                  <th>#</th><th>Cant.</th><th>Código</th><th>Cód. público</th><th>Marca</th><th className="desc">Descripción</th>
+                  <th>#</th><th>Cant.</th><th>Código</th><th className="th-filtro">Cód. público
+                    <input className="filtro-col" placeholder="Filtrar…" value={filtroPub} onChange={(e) => setFiltroPub(e.target.value)} onClick={(e) => e.stopPropagation()} />
+                    {filtroPub && <button className="limpiar-filtro" title="Quitar filtro" onClick={() => setFiltroPub('')}>×</button>}</th><th>Marca</th><th className="desc">Descripción</th>
                   <th>Costo total</th>
                   <th>FOB U$S</th><th>FOB revisado</th><th className="th-margen">% Margen</th><th>Markup</th><th>Total</th>
                   <th>Nivel</th><th>Precio venta</th><th>Fecha</th><th>Cliente</th><th>País</th>
@@ -297,11 +309,13 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
                       <td>{l.marca}</td>
                       <td className="desc" title={l.descripcion ?? ''}>{l.descripcion}</td>
                       <td className="n">{l.existe && c.costoTotal == null ? <span className="badge naranja">Sin costo</span> : fmtUSD(c.costoTotal)}</td>
-                      <td className="n"><input className={'fob-rev' + (l.fob_mod != null ? ' mod' : '')} inputMode="decimal"
+                      <td className="n"><div className="celda-fob"><input className={'fob-rev' + (l.target ? ' target' : l.fob_mod != null ? ' mod' : '')} inputMode="decimal"
                         defaultValue={(l.fob_mod ?? l.fob) ? fmtUSD(l.fob_mod ?? l.fob) : ''}
-                        title={l.fob_mod != null ? `Modificado. Último precio facturado: ${l.fob ? fmtUSD(l.fob) : 'sin ventas'}` : ''}
+                        title={(l.target ? 'Target del cliente, a revisar. ' : '') + (l.fob_mod != null ? `Último precio facturado: ${l.fob ? fmtUSD(l.fob) : 'sin ventas'}` : '')}
                         onBlur={(e) => { const n = setFobMod(l, e.target.value); const v = n ?? l.fob; e.target.value = v ? fmtUSD(v) : '' }}
-                        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></td>
+                        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+                        <button className={'btn-target' + (l.target ? ' activo' : '')} title={l.target ? 'Quitar marca de target' : 'Marcar como target del cliente (violeta)'}
+                          onClick={() => toggleTarget(l.orden)}>T</button></div></td>
                       <td className="n"><input className={'fob-rev' + (l.fob_rev != null ? ' rev' : '')} inputMode="decimal"
                         defaultValue={l.fob_rev != null ? fmtUSD(l.fob_rev) : ''}
                         onBlur={(e) => { const n = setFobRev(l.orden, e.target.value); e.target.value = n != null ? fmtUSD(n) : '' }}
@@ -328,7 +342,7 @@ export default function Cotizador({ abrirId, onAbierta, email }: { abrirId: stri
               </tbody>
             </table>
           </div>
-          <p className="nota">Costo total = Costo primo + Indirectos + {(pct * 100).toFixed(1)}% del FOB. FOB ref. Taranto = precio del país del cliente (en verde) o, si no hay, el general. Margen, markup y total se calculan con el FOB revisado (verde) si lo hay; si no, con el FOB U$S (naranja si fue modificado). Precio venta es el último precio
+          <p className="nota">Costo total = Costo primo + Indirectos + {(pct * 100).toFixed(1)}% del FOB. FOB ref. Taranto = precio del país del cliente (en verde) o, si no hay, el general. Margen, markup y total se calculan con el FOB revisado (verde) si lo hay; si no, con el FOB U$S (naranja si fue modificado). T marca el FOB U$S como target del cliente (violeta) para que se revise. Precio venta es el último precio
             facturado (Factura E) a la cuenta; si no hay, en el país; si no, a cualquier cliente. </p>
         </section>
       )}
