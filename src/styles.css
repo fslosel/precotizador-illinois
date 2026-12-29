@@ -132,3 +132,4 @@ td.margen { font-weight: bold; }
 .acciones-fila .btn { padding: 4px 10px; font-size: 12px; }
 .celda-cambio { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
 .celda-cambio div { overflow: hidden; text-overflow: ellipsis; }
+.fob-rev.rev { background: #A9D08E; border-color: #548235; font-weight: bold; }

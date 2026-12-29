@@ -2,7 +2,8 @@ import type { Linea } from './supabase'
 
 /** Mismas fórmulas que la función cotizar() de la base, aplicadas al FOB revisado. */
 export function recalcular(l: Linea, pct: number) {
-  const fob = l.fob_rev ?? l.fob ?? 0
+  // prioridad: FOB revisado > FOB U$S modificado > último precio facturado
+  const fob = l.fob_rev ?? l.fob_mod ?? l.fob ?? 0
   const tieneCosto = l.c_primo != null || l.c_ind != null
   const costoTotal = tieneCosto ? (l.c_primo ?? 0) + (l.c_ind ?? 0) + fob * pct : null
   const margen = costoTotal == null || fob === 0 ? 0 : (fob - costoTotal) / fob
@@ -38,3 +39,11 @@ export const fmtPct = (v: number | null | undefined) =>
   v == null ? '' : (v * 100).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%'
 export const fmtFecha = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '')
 export const fmtFechaHora = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+/** Convierte lo que escribe el usuario ("1.234,50", "2.15", "2,15") en número; vacío = null. */
+export function parsearImporte(v: string): number | null {
+  let t = v.trim()
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.')
+  const n = t === '' ? null : Number(t)
+  return n != null && Number.isFinite(n) ? n : null
+}

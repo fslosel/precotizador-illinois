@@ -47,7 +47,8 @@ export type Linea = {
   comp_venezuela: number
   // agregados en el navegador
   cantidad?: number | null
-  fob_rev?: number | null
+  fob_rev?: number | null   // FOB revisado (verde): prevalece sobre todo
+  fob_mod?: number | null   // FOB U$S modificado a mano (naranja)
 }
 
 /** Columnas de precio Taranto por país, en el orden de la lista Penta. */
