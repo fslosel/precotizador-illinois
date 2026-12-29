@@ -241,7 +241,8 @@ const EDITOR: Record<Tabla, { clave: string; buscar: string[]; orden: string; as
     { k: 'chile', t: 'Chile', tipo: 'num' }, { k: 'peru', t: 'Perú', tipo: 'num' }, { k: 'paraguay', t: 'Paraguay', tipo: 'num' }, { k: 'uruguay', t: 'Uruguay', tipo: 'num' },
     { k: 'colombia', t: 'Colombia', tipo: 'num' }, { k: 'usa', t: 'USA', tipo: 'num' }, { k: 'ca', t: 'Centroam.', tipo: 'num' }, { k: 'venezuela', t: 'Venezuela', tipo: 'num' }] },
   equivalencias_taranto: { clave: 'id', buscar: ['cod_illinois', 'cod_taranto', 'material_05'], orden: 'cod_illinois', asc: true, cols: [
-    { k: 'cod_illinois', t: 'Código Illinois' }, { k: 'cod_taranto', t: 'Código Taranto' }, { k: 'aproximada', t: 'Aproximada', tipo: 'bool', ancho: 30 },
+    { k: 'cod_illinois', t: 'Código público Illinois' }, { k: '_cod_interno', t: 'Código interno', soloLectura: true, ancho: 80 },
+    { k: '_descripcion', t: 'Descripción', soloLectura: true, ancho: 260 }, { k: 'cod_taranto', t: 'Código Taranto' }, { k: 'aproximada', t: 'Aproximada', tipo: 'bool', ancho: 30 },
     { k: 'origen', t: 'Origen', soloLectura: true, ancho: 80 }, { k: 'columna_origen', t: 'Columna MASTER', soloLectura: true, ancho: 150 },
     { k: 'material_05', t: 'Material 05' }] },
 }
@@ -261,7 +262,19 @@ function Editor({ tabla, onVolver }: { tabla: Tabla; onVolver: () => void }) {
     const b = busca.trim().replace(/[%,()]/g, ' ')
     if (b) q = q.or(cfg.buscar.map((c) => `${c}.ilike.%${b}%`).join(','))
     const { data, error } = await q
-    if (error) setError(error.message); else { setFilas(data ?? []); setCambios({}) }
+    if (error) { setError(error.message); return }
+    let filasOk = data ?? []
+    if (tabla === 'equivalencias_taranto' && filasOk.length) {
+      // agrega código interno y descripción del producto (solo para mostrar)
+      const pubs = Array.from(new Set(filasOk.map((f: any) => f.cod_illinois).filter(Boolean)))
+      const { data: prods } = await supabase.from('productos').select('cod_interno,cod_publico,descripcion').in('cod_publico', pubs)
+      const m = new Map((prods ?? []).map((p: any) => [String(p.cod_publico).toLowerCase(), p]))
+      filasOk = filasOk.map((f: any) => {
+        const p: any = m.get(String(f.cod_illinois ?? '').toLowerCase())
+        return { ...f, _cod_interno: p?.cod_interno ?? '—', _descripcion: p?.descripcion ?? '' }
+      })
+    }
+    setFilas(filasOk); setCambios({})
   }
   useEffect(() => { buscar() }, [tabla])
 

@@ -172,3 +172,4 @@ td.tar-aprox { color: #C00000 !important; font-weight: bold; }
 .fob-rev.cod-tar { text-align: left; min-width: 90px; }
 .fob-rev.cod-tar.aprox { color: #C00000; font-weight: bold; }
 .menu-ctx button:disabled { color: #999; cursor: default; background: none; }
+.tabla-editor td .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
