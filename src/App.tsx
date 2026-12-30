@@ -45,9 +45,9 @@ export default function App() {
           <button className={vista === 'cotizar' ? 'activo' : ''} onClick={() => setVista('cotizar')}>Cotizar</button>
           <button className={vista === 'guardadas' ? 'activo' : ''} onClick={() => setVista('guardadas')}>Cotizaciones guardadas</button>
           <button className={vista === 'admin' ? 'activo' : ''} onClick={() => setVista('admin')}>Administración</button>
-          <FechaHoy />
         </nav>
         <div className="usuario">
+          <FechaHoy />
           <span>{session.user.email}</span>
           <button className="btn-link" onClick={() => supabase.auth.signOut()}>Salir</button>
         </div>
