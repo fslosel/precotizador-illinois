@@ -45,6 +45,7 @@ export default function App() {
           <button className={vista === 'cotizar' ? 'activo' : ''} onClick={() => setVista('cotizar')}>Cotizar</button>
           <button className={vista === 'guardadas' ? 'activo' : ''} onClick={() => setVista('guardadas')}>Cotizaciones guardadas</button>
           <button className={vista === 'admin' ? 'activo' : ''} onClick={() => setVista('admin')}>Administración</button>
+          <FechaHoy />
         </nav>
         <div className="usuario">
           <span>{session.user.email}</span>
@@ -58,6 +59,24 @@ export default function App() {
       {vista === 'guardadas' && <Guardadas onAbrir={(id) => { setAbrirId(id); setVista('cotizar') }} />}
     </div>
   )
+}
+
+/** Fecha de hoy en hora argentina: "30 de Diciembre de 2026". */
+function fechaLarga() {
+  const partes = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(new Date())
+  const p = (tipo: string) => partes.find((x) => x.type === tipo)?.value ?? ''
+  const mes = p('month')
+  return `${p('day')} de ${mes.charAt(0).toUpperCase()}${mes.slice(1)} de ${p('year')}`
+}
+
+function FechaHoy() {
+  const [fecha, setFecha] = useState(fechaLarga)
+  // Se revisa cada minuto por si la app queda abierta de un día para el otro
+  useEffect(() => {
+    const t = setInterval(() => setFecha(fechaLarga()), 60_000)
+    return () => clearInterval(t)
+  }, [])
+  return <span className="fecha-hoy">{fecha}</span>
 }
 
 function Login() {

@@ -164,6 +164,15 @@ tr.inactivo td { color: #999; }
   color: #bdbdbd; border-bottom-width: 3px; padding: 16px 12px 13px; }
 .barra .tabs button:hover { color: #fff; }
 .barra .tabs button.activo { color: #fff; border-bottom-color: #D32F2F; font-weight: 700; }
+.barra .fecha-hoy { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 16px; font-weight: 500; letter-spacing: .5px; color: #ddd; white-space: nowrap;
+  align-self: center; margin-left: 8px; padding-left: 16px; border-left: 1px solid #555; }
+/* Pantallas medianas: encabezado más compacto para que entre la fecha; en las chicas la fecha no se muestra */
+@media (min-width: 1270px) and (max-width: 1400px) {
+  .barra { gap: 14px; padding: 0 16px; }
+  .barra .tabs button { padding-left: 8px; padding-right: 8px; }
+  .barra .fecha-hoy { margin-left: 4px; padding-left: 12px; }
+}
+@media (max-width: 1269px) { .barra .fecha-hoy { display: none; } }
 .barra .usuario { color: #aaa; }
 .barra .usuario .btn-link { color: #ff6b6b; font-weight: bold; }
 td.tar-aprox { color: #C00000 !important; font-weight: bold; }
